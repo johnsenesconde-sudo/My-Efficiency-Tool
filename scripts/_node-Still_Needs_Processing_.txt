@@ -1,0 +1,24 @@
+{
+  "conditions": {
+    "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 1
+    },
+    "conditions": [
+      {
+        "id": "432915b9-8954-437a-b410-394afc33386c",
+        "leftValue": "={{ $json.alreadyProcessed !== true }}",
+        "rightValue": "",
+        "operator": {
+          "type": "boolean",
+          "operation": "true",
+          "singleValue": true
+        }
+      }
+    ],
+    "combinator": "and"
+  },
+  "options": {}
+}

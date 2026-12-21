@@ -1,0 +1,524 @@
+import { useEffect, useState } from "react"
+import { ACTION_STATUSES, SUPPORTED_LABELS } from "@/labels"
+import { TIMEZONES } from "@/lib/time"
+import { IntegrationCard, metricValue, RecordTable, SyncButton, SyncDrawer } from "@/shell/desk-panels"
+import { DetailDrawer, type DeskDetail } from "@/shell/detail-drawer"
+import { useDesk } from "@/shell/use-desk"
+import { useSync } from "@/shell/use-sync"
+import { useTheme, type ThemeChoice } from "@/theme"
+import { CommandCenter } from "@/command/command-center"
+
+const TZ_KEY = "efficiency-timezone"
+
+const VIEWS = [
+  { id: "overview", label: "Overview" },
+  { id: "projects", label: "Automation Projects" },
+  { id: "testing", label: "Testing Lab" },
+  { id: "history", label: "Execution History" },
+  { id: "integrations", label: "Integrations" },
+  { id: "docs", label: "Documentation" },
+  { id: "email", label: "Email Assistant" },
+  { id: "settings", label: "Settings" },
+] as const
+
+const EMAIL_VIEWS = [
+  { id: "overview", label: "Mail overview" },
+  { id: "actions", label: "Action Items" },
+  { id: "drafts", label: "Drafts" },
+  { id: "review", label: "Needs Review" },
+  { id: "mail", label: "All Emails" },
+] as const
+
+type ViewId = (typeof VIEWS)[number]["id"]
+
+const DEPARTMENTS = [
+  "Executive",
+  "Development",
+  "REVA Operations",
+  "REVA OM",
+  "Finance",
+  "Vendors",
+  "AI & Technology",
+  "Product Updates",
+] as const
+
+const fieldClass =
+  "h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--desk)] px-3 text-sm text-[var(--ink)] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--reva-blue)]"
+
+export function Workspace({
+  email,
+  accessToken,
+  onLogout,
+}: {
+  email: string
+  accessToken: string
+  onLogout: () => void
+}) {
+  const [view, setView] = useState<ViewId>("overview")
+  const [emailView, setEmailView] = useState<(typeof EMAIL_VIEWS)[number]["id"]>("overview")
+  const [detail, setDetail] = useState<DeskDetail | null>(null)
+  const sync = useSync(accessToken)
+  const desk = useDesk()
+  useEffect(() => {
+    if (sync.phase === "completed" || sync.phase === "synchronizing") void desk.reload()
+  }, [sync.phase, sync.run?.last_event_at, desk.reload])
+
+  return (
+    <div className="min-h-svh bg-[var(--desk)] text-[var(--ink)]">
+      <div className="sticky top-0 z-20 bg-[var(--desk)] px-3 pt-3 pb-2">
+        <nav
+          aria-label="Sections"
+          className="mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] gap-1 overflow-x-auto rounded-full border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
+        >
+          {VIEWS.map((item) => {
+            const active = view === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                className={`motion-spring shrink-0 rounded-full px-3 py-2 text-sm whitespace-nowrap ${
+                  active
+                    ? "bg-[var(--surface-2)] font-medium text-[var(--reva-blue)]"
+                    : "text-[var(--ink-soft)]"
+                }`}
+                onClick={() => {
+                  setView(item.id)
+                  setDetail(null)
+                }}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </nav>
+      </div>
+      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-4 sm:px-6">
+        <div>
+          <p className="text-xs font-semibold tracking-[0.22em]">EFFICIENCY</p>
+          <p className="mt-1 max-w-[14rem] truncate text-sm text-[var(--ink-soft)] sm:max-w-md">{email}</p>
+        </div>
+        <button
+          type="button"
+          className="motion-spring h-10 shrink-0 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm"
+          onClick={onLogout}
+        >
+          Log out
+        </button>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        {view === "overview" || view === "projects" || view === "testing" || view === "history" || view === "integrations" || view === "docs" ? (
+          <CommandCenter email={email} accessToken={accessToken} section={view} />
+        ) : null}
+        {view === "email" ? (
+          <div className="mb-4 flex gap-2 overflow-x-auto">
+            {EMAIL_VIEWS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`shrink-0 rounded-full px-3 py-2 text-sm ${emailView === item.id ? "bg-[var(--surface-2)] text-[var(--reva-blue)]" : "text-[var(--ink-soft)]"}`}
+                onClick={() => setEmailView(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {view === "email" && emailView === "overview" ? <Overview sync={sync} desk={desk} /> : null}
+        {view === "email" && emailView === "actions" ? <ActionItems desk={desk} /> : null}
+        {view === "email" && emailView === "drafts" ? <QueueList
+          title="Drafts"
+          empty="No drafts yet. They will appear here when n8n writes them in. Blocked drafts stay out of Action Items."
+          rows={desk.actions.filter((row) => row.draft_exists && row.draft_id)}
+          desk={desk}
+        /> : null}
+        {view === "email" && emailView === "review" ? <QueueList
+          title="Needs Review"
+          empty="Nothing is waiting for review. Items labeled Needs Review will appear here when n8n writes them in."
+          rows={desk.actions.filter((row) => row.review_required)}
+          desk={desk}
+        /> : null}
+        {view === "email" && emailView === "mail" ? <MailView desk={desk} /> : null}
+        {view === "settings" ? <Settings email={email} onLogout={onLogout} sync={sync} messageCount={desk.messages.length} /> : null}
+      </main>
+      <DetailDrawer item={detail} onClose={() => setDetail(null)} />
+      <SyncDrawer sync={sync} />
+    </div>
+  )
+}
+
+function Overview({ sync, desk }: { sync: ReturnType<typeof useSync>; desk: ReturnType<typeof useDesk> }) {
+  const actions = desk.actions
+  const lastSuccess = sync.history.find((row) => row.status === "completed" || row.status === "completed_with_errors")
+  const errorCount = typeof sync.run?.counts?.errors === "number" ? String(sync.run.counts.errors) : "Not connected"
+  const metrics = [
+    ["Outstanding action items", metricValue(desk.schemaReady, actions.length)],
+    ["Drafts waiting", metricValue(desk.schemaReady, actions.filter((row) => row.draft_exists && row.draft_id).length)],
+    ["Requests with a stated deadline", metricValue(desk.schemaReady, actions.filter((row) => row.deadline_text).length)],
+    ["Critical", metricValue(desk.schemaReady, actions.filter((row) => row.priority === "Critical" || row.priority === "AI/Priority/Critical").length)],
+    ["High", metricValue(desk.schemaReady, actions.filter((row) => row.priority === "High" || row.priority === "AI/Priority/High").length)],
+    ["Needs manual review", metricValue(desk.schemaReady, actions.filter((row) => row.review_required).length)],
+    ["Unprocessed / sync errors", desk.schemaReady ? errorCount : "Not connected"],
+    ["Last successful sync", lastSuccess?.finished_at || "No successful sync yet"],
+  ] as const
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-soft)]">
+        No mailbox is connected until n8n stores records. Counts stay at zero while the lists are empty.
+        Newsletters, low-priority mail, and blocked drafts stay out of Action Items once mail exists.
+      </p>
+      <div className="mt-4">
+        <SyncButton sync={sync} />
+      </div>
+      {desk.loadError ? (
+        <p className="mt-3 text-sm text-[var(--ink-soft)]" role="status">
+          {desk.loadError}
+        </p>
+      ) : null}
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {metrics.map(([label, value]) => (
+          <article
+            key={label}
+            className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] px-4 py-4"
+          >
+            <p className="text-sm text-[var(--ink-soft)]">{label}</p>
+            <p className="mt-3 text-2xl font-semibold tracking-tight">{value}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function ActionItems({ desk }: { desk: ReturnType<typeof useDesk> }) {
+  const [query, setQuery] = useState("")
+  const [sort, setSort] = useState("deadline")
+  const [priority, setPriority] = useState("any")
+  const [department, setDepartment] = useState("any")
+  const [sender, setSender] = useState("")
+  const [draft, setDraft] = useState("any")
+  const [deadline, setDeadline] = useState("any")
+  const [status, setStatus] = useState("any")
+  const [page, setPage] = useState(0)
+  const rows = desk.actions.filter((row) => {
+    const who = `${row.sender_name ?? ""} ${row.sender_email ?? ""}`
+    const ask = row.request_quote || row.request_summary || ""
+    const haystack = `${who} ${ask}`.toLowerCase()
+    if (query && !haystack.includes(query.toLowerCase())) return false
+    if (sender && !who.toLowerCase().includes(sender.toLowerCase())) return false
+    if (priority !== "any" && row.priority !== priority) return false
+    if (department !== "any" && !(row.labels ?? []).includes(department)) return false
+    const draftLabel = row.draft_exists && row.draft_id ? "Verified draft" : row.draft_status === "Blocked" ? "Blocked" : "No verified draft"
+    if (draft !== "any" && draftLabel !== draft) return false
+    if (deadline === "stated" && !row.deadline_text) return false
+    if (deadline === "unstated" && row.deadline_text) return false
+    const human = desk.statuses[`${row.mailbox_id}:${row.gmail_thread_id}`] || "Pending"
+    if (status !== "any" && human !== status) return false
+    return true
+  })
+  const sorted = [...rows].sort((a, b) => {
+    if (sort === "sender") return (a.sender_name || "").localeCompare(b.sender_name || "")
+    if (sort === "priority") return (a.priority || "").localeCompare(b.priority || "")
+    if (sort === "status") {
+      const left = desk.statuses[`${a.mailbox_id}:${a.gmail_thread_id}`] || ""
+      const right = desk.statuses[`${b.mailbox_id}:${b.gmail_thread_id}`] || ""
+      return left.localeCompare(right)
+    }
+    return (a.deadline_text || "").localeCompare(b.deadline_text || "")
+  })
+
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold tracking-tight">Action Items</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-soft)]">
+        No action items yet. They will appear here when n8n writes them in. Status on a row is not
+        available until then, and this screen does not write to a mailbox.
+      </p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="grid gap-1.5 text-sm">
+          Search
+          <input className={fieldClass} value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Sender
+          <input className={fieldClass} value={sender} onChange={(event) => setSender(event.target.value)} />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Sort
+          <select className={fieldClass} value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="deadline">Deadline</option>
+            <option value="priority">Priority</option>
+            <option value="sender">Sender</option>
+            <option value="status">Status</option>
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Priority
+          <select className={fieldClass} value={priority} onChange={(event) => setPriority(event.target.value)}>
+            <option value="any">Any</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Department
+          <select className={fieldClass} value={department} onChange={(event) => setDepartment(event.target.value)}>
+            <option value="any">Any</option>
+            {DEPARTMENTS.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Draft availability
+          <select className={fieldClass} value={draft} onChange={(event) => setDraft(event.target.value)}>
+            <option value="any">Any</option>
+            <option value="Verified draft">Verified draft</option>
+            <option value="Blocked">Blocked</option>
+            <option value="No verified draft">No verified draft</option>
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Deadline
+          <select className={fieldClass} value={deadline} onChange={(event) => setDeadline(event.target.value)}>
+            <option value="any">Any</option>
+            <option value="stated">Stated</option>
+            <option value="unstated">Not stated</option>
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          Status
+          <select className={fieldClass} value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="any">Any</option>
+            {ACTION_STATUSES.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="sr-only">Sorted by {sort}. {sorted.length} matching items.</p>
+      {(() => {
+        const pageSize = 8
+        const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize))
+        const pageIndex = Math.min(page, pageCount - 1)
+        const pageRows = sorted.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize)
+        return sorted.length === 0 ? (
+        <div className="mt-4 overflow-x-auto rounded-3xl border border-[var(--line)] bg-[var(--surface)]">
+          <table className="w-full min-w-[52rem] text-left text-sm">
+            <thead className="text-[var(--ink-soft)]">
+              <tr>
+                {["Who", "Ask", "Deadline", "Priority", "Department", "Draft", "Status", "Thread"].map((column) => (
+                  <th key={column} className="px-4 py-3 font-medium">{column}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td colSpan={8} className="px-4 py-10 text-[var(--ink-soft)]">
+                  No action items yet. They will appear here when n8n writes them in.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <RecordTable rows={pageRows} statuses={desk.statuses} onStatus={(row, next) => void desk.setStatus(row, next)} />
+      )
+      })()}
+      <div className="mt-3 flex items-center justify-between text-sm text-[var(--ink-soft)]">
+        <p>{sorted.length} items</p>
+        <div className="flex gap-2">
+          <button type="button" className="h-9 rounded-full border border-[var(--line)] px-3" disabled={page <= 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>
+            Previous
+          </button>
+          <button
+            type="button"
+            className="h-9 rounded-full border border-[var(--line)] px-3"
+            disabled={sorted.length === 0 || (page + 1) * 8 >= sorted.length}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function QueueList({
+  title,
+  empty,
+  rows,
+  desk,
+}: {
+  title: string
+  empty: string
+  rows: ReturnType<typeof useDesk>["actions"]
+  desk: ReturnType<typeof useDesk>
+}) {
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {rows.length === 0 ? (
+        <div className="mt-6 rounded-3xl border border-[var(--line)] bg-[var(--surface)] px-5 py-10">
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-soft)]">{empty}</p>
+        </div>
+      ) : (
+        <RecordTable rows={rows} statuses={desk.statuses} onStatus={(row, next) => void desk.setStatus(row, next)} />
+      )}
+    </section>
+  )
+}
+
+function MailView({ desk }: { desk: ReturnType<typeof useDesk> }) {
+  return (
+    <section>
+      <h1 className="text-2xl font-semibold tracking-tight">All Emails</h1>
+      {desk.messages.length === 0 ? (
+        <div className="mt-6 rounded-3xl border border-[var(--line)] bg-[var(--surface)] px-5 py-10">
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-soft)]">
+            No emails are stored yet. They will appear here when n8n writes them in. Newsletters and low-priority mail stay out of Action Items.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-3">
+          {desk.messages.map((row) => (
+            <article key={row.id} className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4 text-sm">
+              <p className="font-medium">{row.sender_name || row.sender_email || "Unknown sender"}</p>
+              <p className="mt-1">{row.subject || "No subject"}</p>
+              <p className="mt-2 whitespace-pre-wrap text-[var(--ink-soft)]">{row.body_text || "No message text stored."}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Settings({
+  email,
+  onLogout,
+  sync,
+  messageCount,
+}: {
+  email: string
+  onLogout: () => void
+  sync: ReturnType<typeof useSync>
+  messageCount: number
+}) {
+  const { theme, setTheme } = useTheme()
+  const [timezone, setTimezone] = useState(readTimezone)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TZ_KEY, timezone)
+    } catch {
+      /* storage unavailable */
+    }
+  }, [timezone])
+
+  return (
+    <section className="grid max-w-2xl gap-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h2 className="text-sm font-medium text-[var(--ink-soft)]">Signed in</h2>
+        <p className="mt-2 text-lg">{email}</p>
+        <button
+          type="button"
+          className="motion-spring mt-4 h-10 rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white"
+          onClick={onLogout}
+        >
+          Log out
+        </button>
+      </article>
+      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h2 className="text-sm font-medium">Appearance</h2>
+        <p className="mt-1 text-sm text-[var(--ink-soft)]">Dark is the default. Your choice is saved on this browser.</p>
+        <div className="mt-4 flex gap-2" role="group" aria-label="Appearance">
+          <ThemeButton current={theme} value="dark" onPick={setTheme}>Dark</ThemeButton>
+          <ThemeButton current={theme} value="light" onPick={setTheme}>Light</ThemeButton>
+        </div>
+      </article>
+      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <label className="grid gap-2 text-sm" htmlFor="timezone">
+          Timezone
+          <select
+            id="timezone"
+            className={fieldClass}
+            value={timezone}
+            onChange={(event) => setTimezone(event.target.value)}
+          >
+            {TIMEZONES.map((zone) => (
+              <option key={zone} value={zone}>{zone}</option>
+            ))}
+          </select>
+        </label>
+      </article>
+      <IntegrationCard sync={sync} messageCount={messageCount} />
+      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h2 className="text-sm font-medium">Password reset and MFA</h2>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--ink-soft)]">
+          Unavailable. This app does not send email, and those administrator actions are not turned on yet.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <button type="button" disabled className="h-10 rounded-full border border-[var(--line)] px-4 text-sm opacity-50">
+            Password reset unavailable
+          </button>
+          <button type="button" disabled className="h-10 rounded-full border border-[var(--line)] px-4 text-sm opacity-50">
+            MFA unavailable
+          </button>
+        </div>
+      </article>
+      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h2 className="text-sm font-medium">Labels</h2>
+        <p className="mt-2 text-sm text-[var(--ink-soft)]">
+          These names are ready for later records. None are applied, because no mail is stored.
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {SUPPORTED_LABELS.map((label) => (
+            <li key={label} className="rounded-full border border-[var(--line)] px-3 py-1 text-sm">
+              {label}
+            </li>
+          ))}
+        </ul>
+      </article>
+    </section>
+  )
+}
+
+function ThemeButton({
+  current,
+  value,
+  onPick,
+  children,
+}: {
+  current: ThemeChoice
+  value: "light" | "dark"
+  onPick: (theme: ThemeChoice) => void
+  children: string
+}) {
+  const selected = current === value || (value === "dark" && current !== "light")
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      className={`motion-spring h-10 rounded-full px-4 text-sm ${
+        selected ? "bg-[var(--reva-blue)] font-medium text-white" : "border border-[var(--line)]"
+      }`}
+      onClick={() => onPick(value)}
+    >
+      {children}
+    </button>
+  )
+}
+
+function readTimezone() {
+  try {
+    const value = localStorage.getItem(TZ_KEY)
+    if (value && TIMEZONES.includes(value as (typeof TIMEZONES)[number])) return value
+  } catch {
+    /* storage unavailable */
+  }
+  return "America/New_York"
+}

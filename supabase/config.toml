@@ -1,0 +1,25 @@
+project_id = "efficiency"
+
+[functions.sync-start]
+verify_jwt = true
+
+[functions.sync-claim]
+verify_jwt = false
+
+[functions.ingest-emails]
+verify_jwt = false
+
+[functions.reconcile-actions]
+verify_jwt = false
+
+[functions.sync-progress]
+verify_jwt = false
+
+[functions.sync-complete]
+verify_jwt = false
+
+[functions.test-connection]
+verify_jwt = true
+
+[functions.five9-events]
+verify_jwt = false

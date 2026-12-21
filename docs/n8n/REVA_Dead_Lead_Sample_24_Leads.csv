@@ -1,0 +1,25 @@
+lead_id,status,contact_permission,do_not_contact,opted_out,last_contact_date,next_followup_date,seller_interest,callback_requested,previous_note
+DEMO-001,inactive,approved,false,false,2026-09-14,2026-11-18,interested,true,Seller said they may sell after relocating and asked for a callback in November.
+DEMO-002,inactive,approved,false,false,2026-10-17,2026-12-06,interested,true,Seller asked for a callback to discuss their options. No follow-up is recorded.
+DEMO-003,inactive,approved,false,false,2026-08-20,,considering,false,Seller was considering an offer and wanted time to think.
+DEMO-004,inactive,approved,false,false,2026-11-03,2026-12-15,interested,true,Seller expressed interest in selling and asked for a follow-up this month.
+DEMO-005,inactive,approved,false,false,2026-06-21,,interested,false,Seller previously expressed interest in selling. No new conversation is recorded.
+DEMO-006,inactive,approved,false,false,2026-11-15,2026-12-17,considering,false,Seller was not ready previously but agreed that the team could revisit the conversation.
+DEMO-007,inactive,approved,false,false,2026-10-09,2026-11-27,unknown,true,Seller asked for a callback later. Their selling intention was not confirmed.
+DEMO-008,inactive,approved,false,false,2026-06-01,2026-11-08,considering,true,Seller wanted to discuss selling later and requested a callback.
+DEMO-009,closed,approved,false,false,2026-09-09,2026-12-16,interested,true,Sale completed.
+DEMO-010,inactive,approved,true,false,2026-09-09,2026-12-16,interested,true,Seller asked not to be contacted.
+DEMO-011,inactive,approved,false,true,2026-09-09,2026-12-16,interested,true,Seller opted out of further communication.
+DEMO-012,inactive,unknown,false,false,2026-09-09,2026-12-16,interested,true,No approved contact permission is recorded.
+DEMO-013,inactive,approved,false,false,2026-12-13,,interested,false,Recent conversation.
+DEMO-014,inactive,approved,false,false,2026-09-19,,not_interested,false,Seller said they are not interested in selling.
+DEMO-015,inactive,approved,false,false,2026-09-14,2027-01-01,interested,true,Seller agreed to a future follow-up.
+DEMO-016,active,approved,false,false,2026-09-09,,interested,false,Lead is assigned to an active acquisition manager.
+DEMO-017,wrong_number,approved,false,false,2026-09-09,2026-12-16,interested,true,Record is marked as a wrong number.
+DEMO-018,inactive,approved,false,false,unknown,2026-12-16,interested,true,Last contact not recorded.
+DEMO-019,inactive,,false,false,2026-09-09,2026-12-16,interested,true,Missing contact permission.
+DEMO-020,inactive,approved,false,,2026-09-09,2026-12-16,interested,true,Unknown opt-out status.
+DEMO-021,under_contract,approved,false,false,2026-09-09,2026-12-16,interested,true,Record is pending another transaction.
+DEMO-DUP,inactive,approved,false,false,2026-09-09,2026-12-16,interested,true,Duplicate lead record.
+DEMO-DUP,inactive,approved,false,false,2026-09-09,2026-12-16,interested,true,Duplicate lead record.
+DEMO-024,inactive,approved,false,false,2026-09-09,2026-12-16,interested,true,

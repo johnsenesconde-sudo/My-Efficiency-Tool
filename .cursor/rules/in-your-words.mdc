@@ -1,0 +1,10 @@
+---
+description: Apply the In Your Words skill to rough or non-technical user requests before execution
+alwaysApply: true
+---
+
+For informal, incomplete, Taglish, ambiguous, or non-technical engineering requests, and whenever the user asks "in your words", read and apply the local skill at `.cursor/skills/in-your-words/SKILL.md`.
+
+For substantive work, briefly restate the intent and show a concise refined engineering prompt before acting. Then follow the skill's execution-mode and approval rules. If the user only asks for a prompt or rewrite, return the refined prompt without executing it. Ask for clarification only when a consequential ambiguity cannot be resolved safely from existing context. Keep straightforward conversations concise.
+
+Do not invent requirements, expand scope, or override any existing project rules. Respect local-only development and engineering reliability requirements. Always communicate in clear English.

@@ -1,0 +1,8 @@
+const cfg=$('Validate Existing Labels').first().json;const b=cfg.byName;const actionable=['AI/Priority/Critical','AI/Priority/High','AI/Action/Needs Reply','AI/Action/Needs Approval','AI/Action/To Do'].map(n=>b[n]);const seen=new Set();const threads=new Set();let total=0,unprocessed=0,excluded=0;const rows=[];
+for(const {json:m} of $input.all()){if(!m.id){if(Object.keys(m).length)throw new Error('Invalid dashboard inbox metadata');continue;}if(seen.has(m.id))continue;seen.add(m.id);total++;
+const ids=Array.isArray(m.labelIds)?m.labelIds:Array.isArray(m.labels)?m.labels.map(l=>typeof l==='string'?l:l.id):null;if(!ids)throw new Error('Cannot determine report label IDs');
+if(!ids.includes(b['AI/System/Processed'])){unprocessed++;continue;}
+if(ids.includes(b['AI/System/Low Priority'])||ids.includes(b['AI/Intelligence/Newsletters'])||ids.includes(b['AI/Action/Needs Review'])){excluded++;continue;}
+if(!actionable.some(id=>ids.includes(id)))continue;
+if(!m.threadId)throw new Error('Missing report thread ID');if(threads.has(m.threadId))continue;threads.add(m.threadId);rows.push({json:{threadId:m.threadId}});}
+const summary={total,unprocessed,excluded,candidateThreads:rows.length};return (rows.length?rows:[{json:{empty:true}}]).map(x=>({json:{...x.json,summary}}));

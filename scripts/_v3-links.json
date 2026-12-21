@@ -1,0 +1,422 @@
+{
+  "Daily Dashboard 9 AM Eastern": [
+    [
+      "Daily Scan and Dashboard"
+    ]
+  ],
+  "Manual Scan and Dashboard": [
+    [
+      "Capture Execution Mode1"
+    ]
+  ],
+  "Daily Scan and Dashboard": [
+    [
+      "Capture Execution Mode1"
+    ]
+  ],
+  "Scan Only": [
+    [
+      "Capture Execution Mode1"
+    ]
+  ],
+  "Get Mailbox Profile": [
+    [
+      "Get Existing Email Labels2"
+    ]
+  ],
+  "Validate Existing Labels": [
+    [
+      "Fetch Unread Inbox Emails2"
+    ]
+  ],
+  "Loop Through Inbox": [
+    [
+      "Collect Scan Results"
+    ],
+    [
+      "Message To Process?"
+    ]
+  ],
+  "Message To Process?": [
+    [
+      "Get Full Email Message2"
+    ],
+    [
+      "Record Skipped Message"
+    ]
+  ],
+  "Still Needs Processing?": [
+    [
+      "Own Dashboard Message?"
+    ],
+    [
+      "Record Skipped Message"
+    ]
+  ],
+  "Own Dashboard Message?": [
+    [
+      "Mark Own Dashboard Only"
+    ],
+    [
+      "Get Email Thread1"
+    ]
+  ],
+  "Mark Own Dashboard Only": [
+    [
+      "Match Category Label2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Draft Needs Safety Review?": [
+    [
+      "Review Draft Safety1"
+    ],
+    [
+      "Draft Needed?2"
+    ]
+  ],
+  "Confirm Saved Draft": [
+    [
+      "Match Category Label2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Record Processed Message": [
+    [
+      "Loop Through Inbox"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Record Scan Error": [
+    [
+      "Loop Through Inbox"
+    ]
+  ],
+  "Record Skipped Message": [
+    [
+      "Loop Through Inbox"
+    ]
+  ],
+  "Collect Scan Results": [
+    [
+      "Send Dashboard This Run?"
+    ]
+  ],
+  "Send Dashboard This Run?": [
+    [
+      "Fetch Whole Inbox For Dashboard"
+    ],
+    [
+      "Scan Only Completion"
+    ]
+  ],
+  "Fetch Whole Inbox For Dashboard": [
+    [
+      "Select Dashboard Threads"
+    ]
+  ],
+  "Select Dashboard Threads": [
+    [
+      "Loop Dashboard Threads"
+    ]
+  ],
+  "Loop Dashboard Threads": [
+    [
+      "Build HTML Dashboard"
+    ],
+    [
+      "Dashboard Thread Exists?"
+    ]
+  ],
+  "Dashboard Thread Exists?": [
+    [
+      "Get Dashboard Thread"
+    ],
+    [
+      "Skip Dashboard Row"
+    ]
+  ],
+  "Get Dashboard Thread": [
+    [
+      "Prepare Dashboard Context"
+    ],
+    [
+      "Record Dashboard Error"
+    ]
+  ],
+  "Prepare Dashboard Context": [
+    [
+      "Needs A Person?"
+    ],
+    [
+      "Record Dashboard Error"
+    ]
+  ],
+  "Needs A Person?": [
+    [
+      "Extract Dashboard Row"
+    ],
+    [
+      "Skip Dashboard Row"
+    ]
+  ],
+  "Extract Dashboard Row": [
+    [
+      "Validate Dashboard Row"
+    ],
+    [
+      "Record Dashboard Error"
+    ]
+  ],
+  "Dashboard Chat Model": [],
+  "Validate Dashboard Row": [
+    [
+      "Loop Dashboard Threads"
+    ],
+    [
+      "Record Dashboard Error"
+    ]
+  ],
+  "Skip Dashboard Row": [
+    [
+      "Loop Dashboard Threads"
+    ]
+  ],
+  "Record Dashboard Error": [
+    [
+      "Loop Dashboard Threads"
+    ]
+  ],
+  "Build HTML Dashboard": [
+    [
+      "Prepare Self Only Dashboard Email"
+    ]
+  ],
+  "Prepare Self Only Dashboard Email": [
+    [
+      "Send HTML Dashboard To Myself"
+    ]
+  ],
+  "Send HTML Dashboard To Myself": [
+    [
+      "Apply Dashboard Processed Label"
+    ]
+  ],
+  "Apply Dashboard Processed Label": [
+    [
+      "Dashboard Delivery Result"
+    ]
+  ],
+  "Schedule Scan2": [
+    [
+      "Scan Only"
+    ]
+  ],
+  "Gmail Trigger2": [
+    [
+      "Scan Only"
+    ]
+  ],
+  "Get Existing Email Labels2": [
+    [
+      "Validate Existing Labels"
+    ]
+  ],
+  "Fetch Unread Inbox Emails2": [
+    [
+      "Prepare Inbox For Domain Check1"
+    ]
+  ],
+  "Get Full Email Message2": [
+    [
+      "Format Email Item2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Format Email Item2": [
+    [
+      "Plan REVA Department Correction1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Get Email Thread1": [
+    [
+      "Prepare Thread Context1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Prepare Thread Context1": [
+    [
+      "AI Agent2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "AI Agent2": [
+    [
+      "Check Decision2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "OpenRouter Chat Model3": [],
+  "Check Decision2": [
+    [
+      "Draft Needs Safety Review?"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Review Draft Safety1": [
+    [
+      "Finalize Draft Safety1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Draft Review Chat Model1": [],
+  "Finalize Draft Safety1": [
+    [
+      "Draft Needed?2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Draft Needed?2": [
+    [
+      "Recheck Thread Before Draft1"
+    ],
+    [
+      "Match Category Label2"
+    ]
+  ],
+  "Recheck Thread Before Draft1": [
+    [
+      "Prepare Raw Reply Draft1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Prepare Raw Reply Draft1": [
+    [
+      "Create Reply Draft2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Create Reply Draft2": [
+    [
+      "Draft On Correct Thread?1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Draft On Correct Thread?1": [
+    [
+      "Confirm Saved Draft"
+    ],
+    [
+      "Check Misthreaded Draft ID1"
+    ]
+  ],
+  "Check Misthreaded Draft ID1": [
+    [
+      "Remove Misthreaded Draft1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Remove Misthreaded Draft1": [
+    [
+      "Report Threading Failure1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Report Threading Failure1": [
+    [],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Match Category Label2": [
+    [
+      "Apply Email Label2"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Apply Email Label2": [
+    [
+      "Record Processed Message"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Prepare Inbox For Domain Check1": [
+    [
+      "Loop Through Inbox"
+    ]
+  ],
+  "Capture Execution Mode1": [
+    [
+      "Get Mailbox Profile"
+    ]
+  ],
+  "Plan REVA Department Correction1": [
+    [
+      "REVA Label Change Needed?1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "REVA Label Change Needed?1": [
+    [
+      "Apply REVA Domain Correction1"
+    ],
+    [
+      "Verify Domain Correction1"
+    ]
+  ],
+  "Apply REVA Domain Correction1": [
+    [
+      "Verify Domain Correction1"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ],
+  "Verify Domain Correction1": [
+    [
+      "Still Needs Processing?"
+    ],
+    [
+      "Record Scan Error"
+    ]
+  ]
+}

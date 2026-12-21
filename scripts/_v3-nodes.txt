@@ -1,0 +1,68 @@
+Daily Dashboard 9 AM Eastern | n8n-nodes-base.scheduleTrigger
+Manual Scan and Dashboard | n8n-nodes-base.code
+Daily Scan and Dashboard | n8n-nodes-base.code
+Scan Only | n8n-nodes-base.code
+Get Mailbox Profile | n8n-nodes-base.httpRequest
+Validate Existing Labels | n8n-nodes-base.code
+Loop Through Inbox | n8n-nodes-base.splitInBatches
+Message To Process? | n8n-nodes-base.if
+Still Needs Processing? | n8n-nodes-base.if
+Own Dashboard Message? | n8n-nodes-base.if
+Mark Own Dashboard Only | n8n-nodes-base.code
+Draft Needs Safety Review? | n8n-nodes-base.if
+Confirm Saved Draft | n8n-nodes-base.code
+Record Processed Message | n8n-nodes-base.code
+Record Scan Error | n8n-nodes-base.code
+Record Skipped Message | n8n-nodes-base.code
+Collect Scan Results | n8n-nodes-base.code
+Send Dashboard This Run? | n8n-nodes-base.if
+Fetch Whole Inbox For Dashboard | n8n-nodes-base.gmail
+Select Dashboard Threads | n8n-nodes-base.code
+Loop Dashboard Threads | n8n-nodes-base.splitInBatches
+Dashboard Thread Exists? | n8n-nodes-base.if
+Get Dashboard Thread | n8n-nodes-base.httpRequest
+Prepare Dashboard Context | n8n-nodes-base.code
+Needs A Person? | n8n-nodes-base.if
+Extract Dashboard Row | @n8n/n8n-nodes-langchain.chainLlm
+Dashboard Chat Model | @n8n/n8n-nodes-langchain.lmChatOpenRouter
+Validate Dashboard Row | n8n-nodes-base.code
+Skip Dashboard Row | n8n-nodes-base.code
+Record Dashboard Error | n8n-nodes-base.code
+Build HTML Dashboard | n8n-nodes-base.code
+Prepare Self Only Dashboard Email | n8n-nodes-base.code
+Send HTML Dashboard To Myself | n8n-nodes-base.httpRequest
+Apply Dashboard Processed Label | n8n-nodes-base.gmail
+Dashboard Delivery Result | n8n-nodes-base.code
+READ FIRST - Manual Test | n8n-nodes-base.stickyNote
+Dashboard rules and recovery | n8n-nodes-base.stickyNote
+Schedule Scan2 | n8n-nodes-base.scheduleTrigger
+Gmail Trigger2 | n8n-nodes-base.gmailTrigger
+Get Existing Email Labels2 | n8n-nodes-base.httpRequest
+Fetch Unread Inbox Emails2 | n8n-nodes-base.gmail
+Get Full Email Message2 | n8n-nodes-base.httpRequest
+Format Email Item2 | n8n-nodes-base.code
+Get Email Thread1 | n8n-nodes-base.httpRequest
+Prepare Thread Context1 | n8n-nodes-base.code
+AI Agent2 | @n8n/n8n-nodes-langchain.agent
+OpenRouter Chat Model3 | @n8n/n8n-nodes-langchain.lmChatOpenRouter
+Check Decision2 | n8n-nodes-base.code
+Review Draft Safety1 | @n8n/n8n-nodes-langchain.chainLlm
+Draft Review Chat Model1 | @n8n/n8n-nodes-langchain.lmChatOpenRouter
+Finalize Draft Safety1 | n8n-nodes-base.code
+Draft Needed?2 | n8n-nodes-base.if
+Recheck Thread Before Draft1 | n8n-nodes-base.httpRequest
+Prepare Raw Reply Draft1 | n8n-nodes-base.code
+Create Reply Draft2 | n8n-nodes-base.httpRequest
+Draft On Correct Thread?1 | n8n-nodes-base.if
+Check Misthreaded Draft ID1 | n8n-nodes-base.code
+Remove Misthreaded Draft1 | n8n-nodes-base.httpRequest
+Report Threading Failure1 | n8n-nodes-base.code
+Match Category Label2 | n8n-nodes-base.code
+Apply Email Label2 | n8n-nodes-base.httpRequest
+Scan Only Completion | n8n-nodes-base.code
+Prepare Inbox For Domain Check1 | n8n-nodes-base.code
+Capture Execution Mode1 | n8n-nodes-base.code
+Plan REVA Department Correction1 | n8n-nodes-base.code
+REVA Label Change Needed?1 | n8n-nodes-base.if
+Apply REVA Domain Correction1 | n8n-nodes-base.httpRequest
+Verify Domain Correction1 | n8n-nodes-base.code

@@ -1,0 +1,8 @@
+Fetch Whole Inbox For Dashboard
+{
+  "operation": "getAll",
+  "filters": {
+    "q": "in:inbox",
+    "readStatus": "both"
+  }
+}

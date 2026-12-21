@@ -1,0 +1,24 @@
+{
+  "conditions": {
+    "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict",
+      "version": 1
+    },
+    "conditions": [
+      {
+        "id": "b273ddd7-07c9-4161-875d-75cb327123d9",
+        "leftValue": "={{ $json.sendDashboard === true }}",
+        "rightValue": "",
+        "operator": {
+          "type": "boolean",
+          "operation": "true",
+          "singleValue": true
+        }
+      }
+    ],
+    "combinator": "and"
+  },
+  "options": {}
+}

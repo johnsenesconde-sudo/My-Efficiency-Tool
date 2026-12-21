@@ -1,0 +1,7 @@
+{
+  "operation": "getAll",
+  "filters": {
+    "q": "in:inbox",
+    "readStatus": "both"
+  }
+}

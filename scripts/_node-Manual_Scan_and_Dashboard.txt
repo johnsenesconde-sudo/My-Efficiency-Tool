@@ -1,0 +1,1 @@
+return {json:{sendDashboard:true,mode:"manual_test"}};

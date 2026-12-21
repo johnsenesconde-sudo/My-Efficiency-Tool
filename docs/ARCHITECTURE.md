@@ -1,0 +1,83 @@
+# Architecture
+
+Verified from the local source on 21 December 2026. If this file and the code disagree, the code wins.
+
+## Runtime
+
+- Vite + React + TypeScript app.
+- Dev server: `127.0.0.1:1234`, `strictPort: true`.
+- Entry: `src/main.tsx` → `src/App.tsx` → signed-in `src/shell/workspace.tsx`.
+- Auth client: `src/lib/supabase.ts` using `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+
+## Main surfaces
+
+- Command Center: `src/command/`
+- Dead Lead console: `src/command/dead-lead-lab.tsx`
+- Dead Lead local backend: `server/dead-lead-plugin.ts`, loaded by `vite.config.ts`
+- Acquisitions console: `src/command/acquisitions-lab.tsx`
+- Acquisitions local backend: `server/acquisitions-plugin.ts` and `server/five9-events.ts`, loaded by `vite.config.ts`
+- Email Assistant: `src/shell/workspace.tsx`, `src/shell/use-desk.ts`, `src/shell/use-sync.ts`
+
+## Data flow
+
+### Sign-in
+
+Browser → Supabase Auth. Private workspace renders only after a session exists.
+
+### Command Center
+
+Browser reads and writes `localStorage` key `efficiency-command-center:${email}`. This is not a Supabase table.
+
+### Dead Lead test
+
+1. Browser sends the user access token to `/api/dead-lead/status`, `/preview`, or `/run`.
+2. Vite middleware verifies the token with Supabase Auth.
+3. Preview parses CSV, JSON, or XLSX on the server. Spreadsheet formulas and macros are not executed.
+4. Run builds a demo or custom JSON payload and POSTs to the approved n8n URL.
+5. The backend adds `Content-Type: application/json` and `X-REVA-REACTIVATION-KEY` from `N8N_REACTIVATION_KEY`.
+6. The browser never receives that secret.
+7. A run is passed only after the report body is validated.
+
+Approved Dead Lead URLs:
+
+- Production: `https://n8n-sen.revaglobal.ai/webhook/dead-lead-reactivation/test`
+- Editor test: `https://n8n-sen.revaglobal.ai/webhook-test/dead-lead-reactivation/test`
+
+The server chooses the URL from `N8N_DEAD_LEAD_WEBHOOK_MODE`. The browser cannot supply a webhook URL.
+
+### Acquisitions transcript test
+
+1. Browser sends the user access token to `/api/acquisitions/status` or `/api/acquisitions/analyze`.
+2. Vite middleware verifies the token with Supabase Auth.
+3. The backend builds a `manual_test` payload with unique IDs and POSTs to the approved V2 transcript URL.
+4. The backend adds `Content-Type: application/json` and `X-REVA-ANALYSIS-KEY` from `N8N_ANALYSIS_KEY`.
+5. The browser never receives that secret.
+6. A run is passed only after the report body, IDs, source, review gates, and supported facts are validated.
+
+Approved Acquisitions URLs:
+
+- Transcript: `https://n8n-sen.revaglobal.ai/webhook/five9/acquisitions/v2/transcript-ready`
+- Synthetic event: `https://n8n-sen.revaglobal.ai/webhook/five9/acquisitions/v2/test-event`
+
+The browser cannot supply a webhook URL.
+
+### Five9 event relay
+
+Local development still has `POST /api/integrations/five9/events` on the Vite server. That route requires `X-REVA-FIVE9-RELAY-KEY`, stores the event or recognizes an exact duplicate, and acknowledges only after the write. Synthetic and genuine events stay in separate local files. The signed-in dashboard reads those events from `GET /api/acquisitions/events`.
+
+n8n cannot reach `http://localhost:1234`. The prepared remote receiver is the undeployed Edge Function `five9-events`. After an approved deploy, n8n would call `https://ufjtxivpjywjoxwlfgin.supabase.co/functions/v1/five9-events`. That function is not live. The proposed table `five9_call_events` is not in the live schema. Manual transcript tests do not depend on the relay.
+
+### Email Assistant
+
+Browser → Supabase tables for mail rows, and `sync-start` for Sync Inbox. Local function code lives in `supabase/functions`. Those functions are not assumed to be deployed or schema-compatible until verified.
+
+## Local schema caution
+
+`supabase/migrations/20261217160000_efficiency_n8n.sql` and local Edge Functions use names such as `owner_id`, `gmail_thread_id`, `heartbeat_at`, and `completed_at`. Earlier live probes found different live column names. Re-inspect the live schema before any deploy or SQL change.
+
+## What this architecture does not do
+
+- It does not send email.
+- It does not place calls.
+- It does not update CRM records.
+- It does not store Command Center history in Supabase.

@@ -1,0 +1,6 @@
+const f=$('Prepare Dashboard Context').item.json;let p;try{p=typeof ($json.text??$json.output)==='object'?($json.text??$json.output):JSON.parse(String($json.text??$json.output??'').trim());}catch{throw new Error('Invalid dashboard AI JSON');}
+if(!p||typeof p.needs_person!=='boolean'||typeof p.who!=='string'||typeof p.ask!=='string'||typeof p.deadline!=='string')throw new Error('Missing dashboard fields');
+if(!p.needs_person)return {json:{include:false}};
+const norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim();const ask=norm(p.ask),deadline=norm(p.deadline);if(ask&&(ask.length>700||!norm(f.body).includes(ask)))throw new Error('Dashboard ask is not a verbatim source quote');if(deadline&&(deadline.length>160||!ask.includes(deadline)))throw new Error('Dashboard deadline is not supported by the quote');
+if(!ask&&!f.priority)throw new Error('Actionable message has no grounded ask');
+return {json:{include:true,threadId:f.threadId,who:f.who||'Unknown sender',ask:ask||'Review high-priority message (no explicit ask).',deadline,draftExists:f.draftExists,priority:f.priority,action:f.action}};

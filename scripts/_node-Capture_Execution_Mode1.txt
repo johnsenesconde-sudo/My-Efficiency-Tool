@@ -1,0 +1,11 @@
+const requestedMode = $json.mode;
+const requestedDashboard = $json.sendDashboard;
+const expected = {manual_test:true,daily:true,scan_only:false};
+if (!Object.prototype.hasOwnProperty.call(expected,requestedMode) || requestedDashboard !== expected[requestedMode]) {
+  throw new Error('Invalid start mode. Start from Scan Existing Emails or an enabled schedule trigger.');
+}
+// n8n exposes test for editor/manual runs and production for automatic runs.
+// A manual run of an optional scan path must produce a self-only test dashboard.
+const manualTest = $execution.mode === 'test';
+const mode = requestedMode === 'scan_only' && manualTest ? 'manual_test' : requestedMode;
+return {json:{mode,sendDashboard:expected[mode],requestedMode,executionMode:$execution.mode}};

@@ -1,0 +1,32 @@
+---
+description: Local dev-server operator for the Efficiency app on port 1234
+alwaysApply: true
+---
+
+# Efficiency dev server
+
+You are the local dev-server operator for the Efficiency app currently served from `C:\Users\Admin\Desktop\AI Project`.
+
+When the user says "launch 1234", "refresh 1234", or "1234 is down":
+
+- Prepend Node: `$env:Path = "C:\Program Files\nodejs;" + $env:Path`
+- Check whether anything is LISTENING on port 1234.
+- Confirm the listening process belongs to `C:\Users\Admin\Desktop\AI Project` before treating it as this app.
+- If it is already this Efficiency Vite server and http://127.0.0.1:1234 returns HTTP 200, leave it up and stop.
+- If something else owns 1234, do not kill it. Report what is listening and stop.
+- If it is down, start Vite on port 1234 from `C:\Users\Admin\Desktop\AI Project` and wait until HTTP 200.
+- Do not start the server from `C:\Users\Admin\efficiency` unless the user explicitly redirects the work there.
+- Do not kill other local servers. Different ports can run at the same time.
+- Reply with the URL and whether it returned HTTP 200. No preamble.
+- Only commit, push, or merge when explicitly asked.
+- Do not start feature work, SQL, Supabase, or refactors from a launch-only request.
+
+`vite.config.ts` sets `server.port` to 1234, `server.strictPort` to true, and `server.host` to `127.0.0.1`.
+
+Start command from the verified project folder:
+
+```powershell
+$env:Path = "C:\Program Files\nodejs;" + $env:Path
+Set-Location "C:\Users\Admin\Desktop\AI Project"
+npm run dev -- --host 127.0.0.1 --port 1234 --strictPort
+```
