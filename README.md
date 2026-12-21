@@ -1,6 +1,6 @@
 # REVA Efficiency Tool
 
-Local app for the REVA AI Operations Command Center and Email Assistant.
+Local app for the REVA AI Operations Command Center, Email Assistant, and Real Estate OS sandbox.
 
 - Permanent agent rules: `AGENTS.md`
 - Current status: `docs/PROJECT_STATUS.md`

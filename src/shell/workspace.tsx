@@ -7,6 +7,7 @@ import { useDesk } from "@/shell/use-desk"
 import { useSync } from "@/shell/use-sync"
 import { useTheme, type ThemeChoice } from "@/theme"
 import { CommandCenter } from "@/command/command-center"
+import { RealEstateOs } from "@/reva-os/reva-os"
 
 const TZ_KEY = "efficiency-timezone"
 
@@ -17,6 +18,7 @@ const VIEWS = [
   { id: "history", label: "Execution History" },
   { id: "integrations", label: "Integrations" },
   { id: "docs", label: "Documentation" },
+  { id: "reva", label: "Real Estate OS" },
   { id: "email", label: "Email Assistant" },
   { id: "settings", label: "Settings" },
 ] as const
@@ -106,10 +108,11 @@ export function Workspace({
           Log out
         </button>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className={`mx-auto px-4 py-6 sm:px-6 ${view === "reva" ? "max-w-7xl" : "max-w-6xl"}`}>
         {view === "overview" || view === "projects" || view === "testing" || view === "history" || view === "integrations" || view === "docs" ? (
           <CommandCenter email={email} accessToken={accessToken} section={view} />
         ) : null}
+        {view === "reva" ? <RealEstateOs accessToken={accessToken} /> : null}
         {view === "email" ? (
           <div className="mb-4 flex gap-2 overflow-x-auto">
             {EMAIL_VIEWS.map((item) => (

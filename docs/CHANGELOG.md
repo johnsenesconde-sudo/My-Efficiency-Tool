@@ -2,6 +2,12 @@
 
 ## 21 December 2026
 
+### Real Estate OS sandbox foundation
+
+- Added a signed-in Real Estate OS section with PurchRock and Northline fictional workspaces.
+- Added a local authenticated sandbox store and collaboration engine.
+- Did not create Supabase tables, deploy, or change existing Email Assistant or Command Center persistence.
+
 ### Five9 event relay preparation
 
 - Prepared an undeployed Supabase Edge Function and a new `five9_call_events` table migration.

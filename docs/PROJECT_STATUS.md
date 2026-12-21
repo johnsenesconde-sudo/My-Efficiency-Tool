@@ -26,6 +26,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Server-to-server route `POST /api/integrations/five9/events` using `X-REVA-FIVE9-RELAY-KEY`.
 - Email Assistant screens: mail overview, Sync Inbox, Action Items, Drafts, Needs Review, All Emails.
 - Existing sign-in and Email Assistant were preserved.
+- Real Estate OS sandbox section with fictional PurchRock and Northline workspaces, role perspective switching, and a local authenticated store at `.data/reva-os.json`.
 
 ## Verified on 21 December 2026
 
@@ -41,6 +42,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 ## Not verified
 
 - Signed-in Command Center screens. The available browser session was on the sign-in page.
+- Signed-in Real Estate OS screens and the browser collaboration demonstration.
 - A successful live Acquisitions or Dead Lead dashboard run.
 - A successful Acquisitions dashboard analysis. On 21 December 2026, n8n accepted `N8N_ANALYSIS_KEY` only when it was sent as `X-REVA-REACTIVATION-KEY`. The required header name is `X-REVA-ANALYSIS-KEY`.
 - Current live Supabase column names.

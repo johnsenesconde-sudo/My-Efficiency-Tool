@@ -75,6 +75,10 @@ Browser → Supabase tables for mail rows, and `sync-start` for Sync Inbox. Loca
 
 `supabase/migrations/20261217160000_efficiency_n8n.sql` and local Edge Functions use names such as `owner_id`, `gmail_thread_id`, `heartbeat_at`, and `completed_at`. Earlier live probes found different live column names. Re-inspect the live schema before any deploy or SQL change.
 
+### Real Estate OS
+
+Signed-in users can open Real Estate OS from the top navigation. The browser calls `/api/reva-os/state` and `/api/reva-os/action` with the existing access token. Vite middleware verifies that token, then reads or writes `.data/reva-os.json`. Records are fictional and scoped to a client workspace. The Client / VA / CSM switcher changes sandbox perspective only.
+
 ## What this architecture does not do
 
 - It does not send email.

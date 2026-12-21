@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --test tests/integration.test.ts tests/dead-lead.test.ts tests/acquisitions.test.ts",
+    "test": "node --experimental-strip-types --test tests/integration.test.ts tests/dead-lead.test.ts tests/acquisitions.test.ts tests/reva-os.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

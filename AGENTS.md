@@ -10,6 +10,7 @@ Permanent instructions for work in this project. Current progress, blockers, arc
 4. `docs/ARCHITECTURE.md` before changing structure, auth, data, or integrations.
 5. `docs/AUTOMATION_REGISTRY.md` before changing an automation, webhook, or workflow export.
 6. `docs/TESTING.md` before claiming a feature works.
+7. `docs/REAL_ESTATE_OS_ARCHITECTURE.md` and `docs/IMPLEMENTATION_PROGRESS.md` before changing Real Estate OS.
 
 If a document conflicts with the current source code or a verified test, the source code and verified test win. Update the document after the discrepancy is confirmed.
 
@@ -86,6 +87,8 @@ A rewritten prompt does not grant new authorization.
 - Do not run `supabase/migrations/20261217160000_efficiency_n8n.sql` again and do not drop existing mailbox tables.
 - Do not deploy local Edge Functions until their column names have been verified against the live database.
 - Command-center project data is currently stored in browser `localStorage`. Do not describe it as Supabase persistence.
+- Real Estate OS sandbox data is stored in `.data/reva-os.json` behind authenticated `/api/reva-os/` routes. Do not describe it as Supabase persistence.
+- Sandbox Client / VA / CSM switching is a demonstration perspective. It must not bypass production sign-in.
 
 ## Testing and completion
 

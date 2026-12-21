@@ -1,0 +1,475 @@
+import { seedOsState } from "./seed.ts"
+import type { Activity, Approval, DealStage, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+function id(prefix: string) {
+  return `${prefix}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function actorFor(state: OsState): Person {
+  const match = state.people.find((person) => person.clientId === state.selectedClientId && person.role === state.perspective)
+  if (!match) throw new Error("No sandbox person exists for this client and perspective.")
+  return match
+}
+
+export function scoped(state: OsState, clientId = state.selectedClientId) {
+  return {
+    leads: state.leads.filter((row) => row.clientId === clientId),
+    deals: state.deals.filter((row) => row.clientId === clientId),
+    tasks: state.tasks.filter((row) => row.clientId === clientId),
+    messages: state.messages.filter((row) => row.clientId === clientId && (state.perspective === "csm" || !row.internal)),
+    documents: state.documents.filter((row) => row.clientId === clientId),
+    approvals: state.approvals.filter((row) => row.clientId === clientId),
+    notifications: state.notifications.filter((row) => row.clientId === clientId && row.role === state.perspective),
+    activities: state.activities.filter((row) => row.clientId === clientId),
+    people: state.people.filter((row) => row.clientId === clientId),
+    config: state.configs.find((row) => row.clientId === clientId) ?? null,
+  }
+}
+
+export function metrics(state: OsState, clientId = state.selectedClientId) {
+  const data = scoped({ ...state, perspective: "csm" }, clientId)
+  const now = Date.parse(state.simulatedNow)
+  return {
+    activeLeads: data.leads.filter((row) => !["Closed", "Lost", "Disqualified", "Cancelled"].includes(row.stage)).length,
+    qualifiedLeads: data.leads.filter((row) => row.qualified).length,
+    evaluating: data.deals.filter((row) => row.stage === "Under Evaluation").length,
+    underContract: data.deals.filter((row) => ["Under Contract", "Due Diligence", "Title and Escrow", "Closing Scheduled"].includes(row.stage)).length,
+    closed: data.deals.filter((row) => row.stage === "Closed").length,
+    pendingApprovals: data.approvals.filter((row) => row.status === "Pending Review").length,
+    overdueTasks: data.tasks.filter((row) => row.status !== "Completed" && row.status !== "Cancelled" && Date.parse(row.dueAt) < now).length,
+    activeAutomations: state.automations.filter((row) => row.implemented).length,
+    automationFailures: state.automations.filter((row) => row.implemented && /not verified|failed/i.test(row.testingStatus)).length,
+    pendingDocuments: data.documents.filter((row) => row.status === "Missing" || row.status === "In Review").length,
+    blockedTransactions: data.deals.filter((row) => row.blocked).length,
+  }
+}
+
+function notify(state: OsState, input: Omit<Notification, "id" | "read" | "resolved" | "createdAt">) {
+  if (state.notifications.some((row) => row.dedupeKey === input.dedupeKey && !row.resolved)) return
+  state.notifications.unshift({
+    ...input,
+    id: id("N"),
+    read: false,
+    resolved: false,
+    createdAt: state.simulatedNow,
+  })
+}
+
+function activity(state: OsState, input: Omit<Activity, "id" | "createdAt">) {
+  state.activities.unshift({ ...input, id: id("A"), createdAt: state.simulatedNow })
+}
+
+function person(state: OsState, personId: string) {
+  return state.people.find((row) => row.id === personId)
+}
+
+function resolveNotifications(state: OsState, prefix: string) {
+  for (const row of state.notifications) {
+    if (row.dedupeKey.startsWith(prefix)) row.resolved = true
+  }
+}
+
+function processEscalations(state: OsState) {
+  const config = state.configs.find((row) => row.clientId === state.selectedClientId)
+  if (!config) return
+  const now = Date.parse(state.simulatedNow)
+  for (const approval of state.approvals.filter((row) => row.clientId === state.selectedClientId && row.status === "Pending Review")) {
+    const elapsedHours = (now - Date.parse(approval.submittedAt)) / 36e5
+    const csm = state.people.find((row) => row.clientId === approval.clientId && row.role === "csm")
+    const approver = person(state, approval.approverId)
+    if (!csm || !approver) continue
+    const steps = [
+      { hours: config.escalationHours.firstReminder, kind: "first-reminder", user: approver, title: "Approval reminder" },
+      { hours: config.escalationHours.secondReminder, kind: "second-reminder", user: approver, title: "Second approval reminder" },
+      { hours: config.escalationHours.csm, kind: "csm-escalation", user: csm, title: "Approval overdue" },
+      { hours: config.escalationHours.unresolved, kind: "unresolved", user: csm, title: "Unresolved operational dependency" },
+    ]
+    for (const step of steps) {
+      if (elapsedHours < step.hours) continue
+      const key = `${step.kind}:${approval.id}:${step.user.id}`
+      if (state.reminderLog.some((row) => row.approvalId === approval.id && row.kind === step.kind)) continue
+      state.reminderLog.push({ id: id("R"), approvalId: approval.id, kind: step.kind, createdAt: state.simulatedNow })
+      notify(state, {
+        clientId: approval.clientId,
+        userId: step.user.id,
+        role: step.user.role,
+        title: step.title,
+        body: `${approval.id} has been pending for ${Math.floor(elapsedHours)} simulated hours.`,
+        priority: "Urgent",
+        actionRequired: true,
+        href: "approvals",
+        dedupeKey: key,
+      })
+    }
+  }
+}
+
+function canSeeDeal(state: OsState, dealId: string) {
+  const deal = state.deals.find((row) => row.id === dealId)
+  return Boolean(deal && deal.clientId === state.selectedClientId)
+}
+
+export function isolateRecord(_state: OsState, clientId: string, recordClientId: string) {
+  return clientId === recordClientId
+}
+
+export function applyAction(current: OsState, action: OsAction): { state: OsState; error?: string; scenario?: ScenarioResult } {
+  if (action.type === "resetSandbox") {
+    if (!action.confirm) return { state: current, error: "Reset requires confirmation." }
+    return { state: seedOsState() }
+  }
+  const state = clone(current)
+  const actor = actorFor(state)
+  try {
+    if (action.type === "setPerspective") {
+      state.perspective = action.perspective
+      return { state }
+    }
+    if (action.type === "setClient") {
+      if (!state.clients.some((row) => row.id === action.clientId)) return { state: current, error: "Unknown client workspace." }
+      state.selectedClientId = action.clientId
+      return { state }
+    }
+    if (action.type === "setAutomationMode") {
+      state.automationMode = action.mode
+      return { state }
+    }
+    if (action.type === "createTask") {
+      if (state.perspective === "va") return { state: current, error: "A VA cannot assign a new client task in this sandbox." }
+      if (action.dealId && !canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
+      const assignee = person(state, action.assignedTo)
+      if (!assignee || assignee.clientId !== state.selectedClientId) return { state: current, error: "Assignee is outside the selected client workspace." }
+      const task: Task = {
+        id: id("T"),
+        clientId: state.selectedClientId,
+        dealId: action.dealId,
+        title: action.title.trim(),
+        description: action.description.trim(),
+        assignedTo: action.assignedTo,
+        createdBy: actor.id,
+        priority: action.priority,
+        dueAt: action.dueAt,
+        status: "Assigned",
+        waitingOn: assignee.role === "client" ? "Client" : "VA",
+        evidence: null,
+        acknowledged: false,
+        createdAt: state.simulatedNow,
+      }
+      if (!task.title) return { state: current, error: "Task title is required." }
+      state.tasks.unshift(task)
+      notify(state, {
+        clientId: task.clientId,
+        userId: assignee.id,
+        role: assignee.role,
+        title: "New task assigned",
+        body: `${task.id} ${task.title}`,
+        priority: task.priority,
+        actionRequired: true,
+        href: "tasks",
+        dedupeKey: `task-assigned:${task.id}:${assignee.id}`,
+      })
+      activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} assigned ${task.id} to ${assignee.name}.` })
+      return { state }
+    }
+    if (action.type === "acknowledgeTask" || action.type === "startTask" || action.type === "submitTask") {
+      const task = state.tasks.find((row) => row.id === action.taskId)
+      if (!task || task.clientId !== state.selectedClientId) return { state: current, error: "Task is outside the selected client workspace." }
+      const assignee = person(state, task.assignedTo)
+      if (state.perspective === "va" && assignee?.role !== "va") {
+        return { state: current, error: "This task is not assigned to a VA in the selected workspace." }
+      }
+      if (action.type === "acknowledgeTask") {
+        task.acknowledged = true
+        activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} acknowledged ${task.id}.` })
+      }
+      if (action.type === "startTask") {
+        task.status = "In Progress"
+        task.waitingOn = "VA"
+        activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} started ${task.id}.` })
+      }
+      if (action.type === "submitTask") {
+        if (state.perspective !== "va") return { state: current, error: "Only the VA perspective can submit completed work." }
+        task.status = "Submitted for Review"
+        task.waitingOn = "Client"
+        task.evidence = action.evidence.trim()
+        const client = state.people.find((row) => row.clientId === task.clientId && row.role === "client")
+        if (!client) return { state: current, error: "Client approver is missing." }
+        const approval: Approval = {
+          id: id("AP"),
+          clientId: task.clientId,
+          dealId: task.dealId ?? "",
+          taskId: task.id,
+          type: "Document review",
+          submittedBy: actor.id,
+          approverId: client.id,
+          version: 1,
+          submission: task.evidence,
+          status: "Pending Review",
+          submittedAt: state.simulatedNow,
+          decidedAt: null,
+          comments: [],
+        }
+        state.approvals.unshift(approval)
+        notify(state, {
+          clientId: task.clientId,
+          userId: client.id,
+          role: "client",
+          title: "VA submitted completed work",
+          body: `${task.id} is ready for review.`,
+          priority: "High",
+          actionRequired: true,
+          href: "approvals",
+          dedupeKey: `approval-pending:${approval.id}:${client.id}`,
+        })
+        resolveNotifications(state, `task-assigned:${task.id}:`)
+        activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} submitted ${task.id} for review.` })
+      }
+      return { state }
+    }
+    if (action.type === "decideApproval") {
+      if (state.perspective !== "client") return { state: current, error: "Only the client perspective can approve or request revisions." }
+      const approval = state.approvals.find((row) => row.id === action.approvalId)
+      if (!approval || approval.clientId !== state.selectedClientId) return { state: current, error: "Approval is outside the selected client workspace." }
+      approval.status = action.decision
+      approval.decidedAt = state.simulatedNow
+      if (action.comment.trim()) approval.comments.push(action.comment.trim())
+      const task = state.tasks.find((row) => row.id === approval.taskId)
+      const va = person(state, approval.submittedBy)
+      if (task) {
+        if (action.decision === "Approved") {
+          task.status = "Completed"
+          task.waitingOn = null
+        } else if (action.decision === "Revision Requested") {
+          task.status = "Revision Required"
+          task.waitingOn = "VA"
+        } else {
+          task.status = "Cancelled"
+          task.waitingOn = null
+        }
+      }
+      if (va) {
+        notify(state, {
+          clientId: approval.clientId,
+          userId: va.id,
+          role: va.role,
+          title: action.decision === "Approved" ? "Client approved submitted work" : "Client requested revisions",
+          body: `${approval.id} was marked ${action.decision}.`,
+          priority: "High",
+          actionRequired: action.decision !== "Approved",
+          href: "tasks",
+          dedupeKey: `approval-decision:${approval.id}:${action.decision}:${va.id}`,
+        })
+      }
+      resolveNotifications(state, `approval-pending:${approval.id}:`)
+      resolveNotifications(state, `first-reminder:${approval.id}:`)
+      resolveNotifications(state, `second-reminder:${approval.id}:`)
+      resolveNotifications(state, `csm-escalation:${approval.id}:`)
+      activity(state, { clientId: approval.clientId, dealId: approval.dealId, taskId: approval.taskId, actorId: actor.id, text: `${actor.name} marked ${approval.id} ${action.decision}.` })
+      return { state }
+    }
+    if (action.type === "sendMessage") {
+      if (!action.body.trim()) return { state: current, error: "Message text is required." }
+      if (action.internal && state.perspective !== "csm") return { state: current, error: "Internal management notes are limited to the CSM perspective." }
+      if (action.dealId && !canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
+      state.messages.unshift({
+        id: id("M"),
+        clientId: state.selectedClientId,
+        dealId: action.dealId,
+        taskId: action.taskId,
+        approvalId: null,
+        fromId: actor.id,
+        body: action.body.trim(),
+        internal: action.internal,
+        createdAt: state.simulatedNow,
+        readBy: [actor.id],
+      })
+      activity(state, { clientId: state.selectedClientId, dealId: action.dealId, taskId: action.taskId, actorId: actor.id, text: `${actor.name} posted a message.` })
+      return { state }
+    }
+    if (action.type === "markRead") {
+      const row = state.notifications.find((item) => item.id === action.notificationId)
+      if (row) row.read = true
+      return { state }
+    }
+    if (action.type === "markAllRead") {
+      for (const row of state.notifications) {
+        if (row.clientId === state.selectedClientId && row.role === state.perspective) row.read = true
+      }
+      return { state }
+    }
+    if (action.type === "advanceTime") {
+      state.simulatedNow = new Date(Date.parse(state.simulatedNow) + action.hours * 36e5).toISOString()
+      processEscalations(state)
+      return { state }
+    }
+    if (action.type === "resetClock") {
+      state.simulatedNow = seedOsState().simulatedNow
+      return { state }
+    }
+    if (action.type === "uploadDocument") {
+      if (!canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
+      if (!action.content.trim() || action.content.length > 20000) return { state: current, error: "Upload a text document under 20,000 characters." }
+      const existing = state.documents.find((row) => row.dealId === action.dealId && row.folder === action.folder && row.name === action.name)
+      if (existing) {
+        existing.version += 1
+        existing.content = action.content
+        existing.status = "Uploaded"
+        existing.uploadedBy = actor.id
+        existing.updatedAt = state.simulatedNow
+      } else {
+        state.documents.unshift({
+          id: id("D"),
+          clientId: state.selectedClientId,
+          dealId: action.dealId,
+          folder: action.folder,
+          name: action.name,
+          version: 1,
+          status: "Uploaded",
+          content: action.content,
+          uploadedBy: actor.id,
+          updatedAt: state.simulatedNow,
+        })
+      }
+      const deal = state.deals.find((row) => row.id === action.dealId)
+      if (deal?.blocked && action.folder.includes("Inspections") && deal.blockedReason?.includes("Inspection")) {
+        deal.blocked = false
+        deal.blockedReason = null
+        const task = state.tasks.find((row) => row.dealId === deal.id && row.status === "Blocked")
+        if (task) {
+          task.status = "In Progress"
+          task.waitingOn = "VA"
+        }
+      }
+      activity(state, { clientId: state.selectedClientId, dealId: action.dealId, taskId: null, actorId: actor.id, text: `${actor.name} uploaded ${action.name}.` })
+      return { state }
+    }
+    if (action.type === "changeStage") {
+      const deal = state.deals.find((row) => row.id === action.dealId)
+      if (!deal || deal.clientId !== state.selectedClientId) return { state: current, error: "Deal is outside the selected client workspace." }
+      const critical: DealStage[] = ["Under Contract", "Due Diligence", "Title and Escrow", "Closing Scheduled", "Closed"]
+      if (critical.includes(action.stage) && deal.blocked) return { state: current, error: deal.blockedReason ?? "This deal is blocked." }
+      if (action.stage === "Closed") {
+        const missing = state.documents.some((row) => row.dealId === deal.id && row.status === "Missing")
+        const pending = state.approvals.some((row) => row.dealId === deal.id && row.status === "Pending Review")
+        if (missing || pending) return { state: current, error: "Closing requires missing documents and pending approvals to be cleared." }
+      }
+      deal.stage = action.stage
+      activity(state, { clientId: deal.clientId, dealId: deal.id, taskId: null, actorId: actor.id, text: `${actor.name} moved ${deal.id} to ${action.stage}.` })
+      return { state }
+    }
+    if (action.type === "reassignTask") {
+      if (state.perspective !== "csm" && state.perspective !== "client") return { state: current, error: "Only the client or CSM perspective can reassign a task." }
+      const task = state.tasks.find((row) => row.id === action.taskId)
+      const assignee = person(state, action.assignedTo)
+      if (!task || task.clientId !== state.selectedClientId || !assignee || assignee.clientId !== state.selectedClientId) {
+        return { state: current, error: "Task or assignee is outside the selected client workspace." }
+      }
+      task.assignedTo = assignee.id
+      activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} reassigned ${task.id} to ${assignee.name}.` })
+      return { state }
+    }
+    if (action.type === "runScenario") {
+      return runScenario(state, action.scenario)
+    }
+    return { state: current, error: "Unknown action." }
+  } catch (error) {
+    return { state: current, error: error instanceof Error ? error.message : "The sandbox action failed." }
+  }
+}
+
+function runScenario(start: OsState, scenario: "A" | "B" | "C" | "D" | "H"): { state: OsState; scenario: ScenarioResult } {
+  let state = clone(start)
+  const logs: string[] = []
+  const step = (action: OsAction) => {
+    const result = applyAction(state, action)
+    if (result.error) throw new Error(result.error)
+    state = result.state
+    logs.push(action.type)
+  }
+  try {
+    if (scenario === "A") {
+      step({ type: "setClient", clientId: "purchrock" })
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "createTask", title: "Scenario A packet", description: "Synthetic collaboration task", dealId: "PR-2026-003", assignedTo: "pr-va-acq", priority: "High", dueAt: "2026-12-23T21:00:00.000Z" })
+      const task = state.tasks[0]
+      step({ type: "setPerspective", perspective: "va" })
+      const vaNotice = state.notifications.some((row) => row.userId === "pr-va-acq" && row.dedupeKey === `task-assigned:${task.id}:pr-va-acq`)
+      step({ type: "acknowledgeTask", taskId: task.id })
+      step({ type: "startTask", taskId: task.id })
+      step({ type: "submitTask", taskId: task.id, evidence: "Synthetic completed packet" })
+      const approval = state.approvals[0]
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "decideApproval", approvalId: approval.id, decision: "Approved", comment: "Approved in scenario A." })
+      step({ type: "setPerspective", perspective: "va" })
+      const done = state.tasks.find((row) => row.id === task.id)?.status === "Completed"
+      const vaDecision = state.notifications.some((row) => row.userId === "pr-va-acq" && row.title === "Client approved submitted work")
+      const passed = vaNotice && done && vaDecision
+      return { state, scenario: { scenario: "A", status: passed ? "passed" : "failed", expected: "Task completes after client approval and both roles receive notifications.", actual: passed ? "Collaboration loop completed." : "A required notification or status was missing.", logs } }
+    }
+    if (scenario === "B") {
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "createTask", title: "Scenario B document", description: "Revision loop", dealId: "PR-2026-003", assignedTo: "pr-va-acq", priority: "Medium", dueAt: "2026-12-23T21:00:00.000Z" })
+      const task = state.tasks[0]
+      step({ type: "setPerspective", perspective: "va" })
+      step({ type: "submitTask", taskId: task.id, evidence: "Version 1" })
+      const first = state.approvals[0]
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "decideApproval", approvalId: first.id, decision: "Revision Requested", comment: "Please add the fictional repair note." })
+      step({ type: "setPerspective", perspective: "va" })
+      step({ type: "submitTask", taskId: task.id, evidence: "Version 2 with repair note" })
+      const second = state.approvals[0]
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "decideApproval", approvalId: second.id, decision: "Approved", comment: "Revised version approved." })
+      const passed = state.tasks.find((row) => row.id === task.id)?.status === "Completed" && second.version === 1
+      return { state, scenario: { scenario: "B", status: passed ? "passed" : "failed", expected: "Revision request returns work to the VA, then a new submission can be approved.", actual: passed ? "Revision loop completed." : "Revision loop did not complete.", logs } }
+    }
+    if (scenario === "C") {
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "createTask", title: "Scenario C approval", description: "Overdue approval", dealId: "PR-2026-004", assignedTo: "pr-va-acq", priority: "Urgent", dueAt: "2026-12-23T21:00:00.000Z" })
+      const task = state.tasks[0]
+      step({ type: "setPerspective", perspective: "va" })
+      step({ type: "submitTask", taskId: task.id, evidence: "Waiting on client" })
+      const approval = state.approvals[0]
+      step({ type: "advanceTime", hours: 2 })
+      step({ type: "advanceTime", hours: 2 })
+      step({ type: "advanceTime", hours: 4 })
+      const reminded = state.reminderLog.some((row) => row.approvalId === approval.id && row.kind === "first-reminder")
+      const escalated = state.reminderLog.some((row) => row.approvalId === approval.id && row.kind === "csm-escalation")
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "decideApproval", approvalId: approval.id, decision: "Approved", comment: "Resolved after escalation." })
+      const stopped = state.notifications.filter((row) => row.dedupeKey.includes(approval.id) && row.actionRequired).every((row) => row.resolved)
+      const passed = reminded && escalated && stopped
+      return { state, scenario: { scenario: "C", status: passed ? "passed" : "failed", expected: "Simulated time creates reminders and a CSM escalation, then resolution stops further action.", actual: `reminded=${reminded}; escalated=${escalated}; stopped=${stopped}`, logs } }
+    }
+    if (scenario === "D") {
+      step({ type: "setPerspective", perspective: "csm" })
+      const blocked = applyAction(state, { type: "changeStage", dealId: "PR-2026-005", stage: "Due Diligence" })
+      const blockedOk = Boolean(blocked.error)
+      logs.push(blocked.error ?? "stage change unexpectedly succeeded")
+      step({ type: "uploadDocument", dealId: "PR-2026-005", folder: "02_Due_Diligence_&_Inspections", name: "inspection-report.txt", content: "SYNTHETIC inspection report. Roof wear noted." })
+      const cleared = state.deals.find((row) => row.id === "PR-2026-005")?.blocked === false
+      const moved = applyAction(state, { type: "changeStage", dealId: "PR-2026-005", stage: "Due Diligence" })
+      if (moved.error) throw new Error(moved.error)
+      state = moved.state
+      const passed = blockedOk && cleared && state.deals.find((row) => row.id === "PR-2026-005")?.stage === "Due Diligence"
+      return { state, scenario: { scenario: "D", status: passed ? "passed" : "failed", expected: "Blocked deal cannot advance until the missing inspection document is uploaded.", actual: passed ? "Dependency cleared and stage advanced." : "Blocked transaction rules did not hold.", logs } }
+    }
+    const northlineLead = state.leads.find((row) => row.clientId === "northline")
+    const leak = scoped({ ...state, selectedClientId: "purchrock", perspective: "csm" }).leads.some((row) => row.clientId === "northline")
+    const isolated = Boolean(northlineLead) && !leak && isolateRecord(state, "purchrock", northlineLead!.clientId) === false
+    return { state, scenario: { scenario: "H", status: isolated ? "passed" : "failed", expected: "PurchRock views and isolation checks exclude Northline records.", actual: isolated ? "Client records stayed isolated in the engine." : "A Northline record leaked into PurchRock scope.", logs: ["scoped purchrock", "isolateRecord"] } }
+  } catch (error) {
+    return { state: start, scenario: { scenario, status: "failed", expected: "Scenario steps complete without error.", actual: error instanceof Error ? error.message : "Scenario failed.", logs } }
+  }
+}
+
+export function visibleNav(role: Role) {
+  const all = ["overview", "workspaces", "leads", "acquisitions", "pipeline", "underwriting", "transactions", "tasks", "approvals", "documents", "notifications", "automations", "reports", "configuration", "sandbox"]
+  if (role === "client") return all.filter((id) => id !== "sandbox")
+  if (role === "va") return all.filter((id) => !["reports", "configuration", "sandbox"].includes(id))
+  return all
+}

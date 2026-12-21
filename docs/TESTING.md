@@ -15,6 +15,7 @@ Current automated tests:
 - `tests/integration.test.ts`
 - `tests/dead-lead.test.ts`
 - `tests/acquisitions.test.ts`
+- `tests/reva-os.test.ts`
 
 On 21 December 2026, after the Acquisitions V2 local work, `npm test` passed 26 tests and `npm run build` succeeded.
 
