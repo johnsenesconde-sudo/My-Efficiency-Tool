@@ -11,6 +11,8 @@ Permanent instructions for work in this project. Current progress, blockers, arc
 5. `docs/AUTOMATION_REGISTRY.md` before changing an automation, webhook, or workflow export.
 6. `docs/TESTING.md` before claiming a feature works.
 7. `docs/REAL_ESTATE_OS_ARCHITECTURE.md` and `docs/IMPLEMENTATION_PROGRESS.md` before changing Real Estate OS.
+8. `docs/CLIENT_WORKSPACES_UAT.md` before claiming Client Workspaces works.
+9. `docs/CHATGPT_HANDOFF.md` when handing the project to another assistant.
 
 If a document conflicts with the current source code or a verified test, the source code and verified test win. Update the document after the discrepancy is confirmed.
 
@@ -88,7 +90,36 @@ A rewritten prompt does not grant new authorization.
 - Do not deploy local Edge Functions until their column names have been verified against the live database.
 - Command-center project data is currently stored in browser `localStorage`. Do not describe it as Supabase persistence.
 - Real Estate OS sandbox data is stored in `.data/reva-os.json` behind authenticated `/api/reva-os/` routes. Do not describe it as Supabase persistence.
+- Client Workspaces is the Real Estate OS configuration source. Keep workspace records scoped by client ID. Do not treat perspective switching or hidden buttons as authorization.
 - Sandbox Client / VA / CSM switching is a demonstration perspective. It must not bypass production sign-in.
+- Every applicable Real Estate OS action must validate its target workspace. Bind writes to the selected workspace and to sandbox membership. Reject a crafted `action.clientId` in the sandbox action handler and engine. Do not treat `selectedClientId` alone as production authorization.
+- Enforce the saved permissions matrix in the UI and in the sandbox engine. Evaluate the applicable active configuration: current permissions when the workspace is Published or has never been published, otherwise the latest Published snapshot. Draft grants do not authorize extra authority. Unknown permissions are denied. Permission configuration cannot grant authority beyond the role ceiling.
+- Client sandbox permissions are limited to the selected authorized workspace. CSM sandbox permissions are limited to assigned workspaces and authorized functions. VAs cannot modify restricted workspace settings, assign tasks, or approve their own submissions. VAs can work assigned tasks and authorized documents. Approval decisions require the designated reviewer.
+- These sandbox membership and permission checks are local demonstration controls. They are not production-grade multi-tenant authorization. Production still requires authenticated identity-to-workspace membership and backend-enforced reads and writes.
+- Deal stage changes must use the deal's assigned `workflowVersion` and the matching Published configuration snapshot. Do not apply unpublished draft workflow changes to existing operational deals. If no published workflow exists for that version, identify the unavailable workflow and reject the transition. Enforce required fields, documents, tasks, approvals, valid transitions, and responsible-role checks in the engine and action handler, not only in the UI.
+- Workspace notification timing must use the applicable published notification rules, workspace hours, timezone, and operating days. Draft rules must not override a published snapshot. Evaluate due reminders and escalations from the simulated clock or the sandbox evaluate action. Do not present that evaluation as a continuously running production scheduler. Legacy approval escalations still use `configs.escalationHours` and are not workspace-rule execution.
+- Workspace onboarding validation must be transparent and actionable. Calculate readiness from persisted configuration records. Show every missing or invalid required item before submit, with the configuration section, an explanation, and a way to open that section. Do not return only the first validation error as the onboarding experience. Keep authoritative server-side validation even when a button is disabled. Do not weaken submit, approve, or publish checks. Optional starter configuration must be an explicit user action, must not copy another client's records, must not overwrite existing configuration, and must not publish automatically.
+- SOP uploads in Client Workspaces must accept only local plain-text or Markdown files, store the sanitized filename and untrusted content, and never execute uploaded contents. Do not treat a textarea with a hardcoded filename as file upload.
+- A Published workspace configuration cannot be submitted for review until a saved change creates a new Draft version. Submit must require Draft. Do not allow Published to return to Under Review at the same version.
+- Existing deals keep `workflowVersion` until a CSM runs `migrateDealWorkflow`. The deal drawer must expose that CSM action. Migration must stay inside the selected workspace and must reject a target published version that does not contain the deal's current stage.
+- As of 22 December 2026, Client Workspaces UAT remains FAIL. CW-UAT-06, CW-UAT-15, CW-UAT-17, CW-UAT-20, CW-UAT-27, CW-UAT-29, CW-UAT-33, CW-UAT-34, and CW-UAT-50 were repaired or implemented in the sandbox engine and covered by automated tests. Signed-in Client Workspaces UI remains unverified. `GET /api/reva-os/state` still returns the full local file after sign-in.
+- Do not mark signed-in Client Workspaces UI as verified unless a signed-in session was actually exercised.
+
+## Collaboration and Feedback Standard
+
+Every action that involves submission, assignment, approval, rejection, revision, escalation, or another user's response must:
+
+1. Persist the action and relevant feedback on the existing task, approval, activity, notification, message, document, or workspace records. Do not invent a parallel store.
+2. Identify the responsible user.
+3. Make the action visible in that user's work queue and primary work interface, not only in notifications.
+4. Notify the appropriate recipient when attention is required, using the existing in-app notification records.
+5. Preserve activity history, including earlier reviewer comments after resubmission or approval.
+6. Keep task details, review queues, notifications, Overview counters, and activity history synchronized from the same canonical records.
+7. Enforce workspace and role restrictions. Perspective switching is not authorization.
+8. Include positive and negative regression tests.
+9. Include signed-in UI verification before claiming the workflow is fully validated.
+
+No future feature may be considered complete solely because its status update passed an engine test. Reading or dismissing a notification must not remove the original feedback. User-authored comments are untrusted text. Missing historical comments must be identified as missing; they must not be fabricated.
 
 ## Testing and completion
 
@@ -97,6 +128,7 @@ A rewritten prompt does not grant new authorization.
 - For UI changes, verify the affected signed-in flow when a session is available. If sign-in is unavailable, say what remains unverified.
 - Report blockers honestly. Do not add a workaround that hides a failed webhook, missing credential, schema mismatch, or undeployed function.
 - After a significant implementation, update the relevant docs in `docs/` and record what was actually tested.
+- Follow the Collaboration and Feedback Standard above for every collaborative workflow.
 
 ## Launch-only requests
 

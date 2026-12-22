@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Historical note, 21 December 2026: this file is a 17 December discovery snapshot. It is no longer a description of the current app. Current implementation state is in `docs/PROJECT_STATUS.md`. The original blocked status below is preserved because the master brief file was not re-checked in this audit.
+Historical note, 22 December 2026: this file is a 17 December discovery snapshot. It is no longer a description of the current app. Current implementation state is in `docs/PROJECT_STATUS.md`. Client Workspaces UAT is in `docs/CLIENT_WORKSPACES_UAT.md`. The original blocked status below is preserved because the master brief file was not re-checked in this audit.
 
 Status: blocked. The master specification is not on this machine, so no product requirement can be traced to it yet.
 

@@ -1,5 +1,10 @@
 import { seedOsState } from "./seed.ts"
-import type { Activity, Approval, DealStage, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
+import type { Activity, Approval, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
+import { canViewTaskCollaboration } from "./collaboration.ts"
+import { hasPermission, mismatchedWorkspaceAction, workspaceMember } from "./permissions.ts"
+import { evaluateWorkspaceNotifications } from "./notifications.ts"
+import { applyWorkspaceAction, publishedWorkspaceConfig } from "./workspace-config.ts"
+import { evaluateStageTransition, type StageTransitionEvaluation } from "./workflow.ts"
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -27,6 +32,8 @@ export function scoped(state: OsState, clientId = state.selectedClientId) {
     activities: state.activities.filter((row) => row.clientId === clientId),
     people: state.people.filter((row) => row.clientId === clientId),
     config: state.configs.find((row) => row.clientId === clientId) ?? null,
+    workspaceConfig: state.workspaceConfigs.find((row) => row.clientId === clientId) ?? null,
+    publishedConfig: publishedWorkspaceConfig(state, clientId),
   }
 }
 
@@ -39,7 +46,7 @@ export function metrics(state: OsState, clientId = state.selectedClientId) {
     evaluating: data.deals.filter((row) => row.stage === "Under Evaluation").length,
     underContract: data.deals.filter((row) => ["Under Contract", "Due Diligence", "Title and Escrow", "Closing Scheduled"].includes(row.stage)).length,
     closed: data.deals.filter((row) => row.stage === "Closed").length,
-    pendingApprovals: data.approvals.filter((row) => row.status === "Pending Review").length,
+    pendingApprovals: pendingTaskReviews({ ...state, selectedClientId: clientId, perspective: "csm" }, clientId).filter((row) => !row.blockedReason).length,
     overdueTasks: data.tasks.filter((row) => row.status !== "Completed" && row.status !== "Cancelled" && Date.parse(row.dueAt) < now).length,
     activeAutomations: state.automations.filter((row) => row.implemented).length,
     automationFailures: state.automations.filter((row) => row.implemented && /not verified|failed/i.test(row.testingStatus)).length,
@@ -65,6 +72,160 @@ function activity(state: OsState, input: Omit<Activity, "id" | "createdAt">) {
 
 function person(state: OsState, personId: string) {
   return state.people.find((row) => row.id === personId)
+}
+
+export function eligibleTaskAssignees(state: OsState, clientId = state.selectedClientId) {
+  return state.people.filter((row) => row.clientId === clientId && row.role === "va")
+}
+
+export type TaskReviewItem = {
+  task: Task
+  approval: Approval | null
+  approvalId: string
+  reviewerId: string | null
+  blockedReason: string | null
+  submission: string
+}
+
+function isReviewerRole(role: Role) {
+  return role === "client" || role === "csm"
+}
+
+function workspacePerson(state: OsState, personId: string, clientId: string) {
+  return state.people.find((row) => row.id === personId && row.clientId === clientId) ?? null
+}
+
+function eligibleReviewer(state: OsState, task: Task, person: Person | null) {
+  if (!person || person.clientId !== task.clientId || !isReviewerRole(person.role)) return false
+  const assignee = workspacePerson(state, task.assignedTo, task.clientId)
+  if (assignee?.role === "va" && person.id === assignee.id) return false
+  return true
+}
+
+export function resolveTaskReviewer(state: OsState, task: Task): { reviewer: Person | null; reason: string | null } {
+  const creator = workspacePerson(state, task.createdBy, task.clientId)
+  if (eligibleReviewer(state, task, creator)) {
+    return { reviewer: creator, reason: null }
+  }
+  const pending = state.approvals.find((row) => row.clientId === task.clientId && row.taskId === task.id && row.status === "Pending Review")
+  if (pending) {
+    const persisted = workspacePerson(state, pending.approverId, task.clientId)
+    if (eligibleReviewer(state, task, persisted)) {
+      return { reviewer: persisted, reason: null }
+    }
+  }
+  const assignee = workspacePerson(state, task.assignedTo, task.clientId)
+  const matrix = state.workspaceConfigs.find((row) => row.clientId === task.clientId)?.approvalMatrix ?? []
+  const matching = matrix.find((rule) => !assignee || rule.requestingRoles.includes(assignee.teamRole) || rule.requestingRoles.includes("va")) ?? matrix[0]
+  if (matching) {
+    const matrixReviewer = state.people.find((row) =>
+      row.clientId === task.clientId
+      && matching.approvingRoles.includes(row.teamRole)
+      && eligibleReviewer(state, task, row)
+    )
+    if (matrixReviewer) return { reviewer: matrixReviewer, reason: null }
+  }
+  const client = state.people.find((row) => row.clientId === task.clientId && row.role === "client") ?? null
+  if (eligibleReviewer(state, task, client)) return { reviewer: client, reason: null }
+  return { reviewer: null, reason: "No authorized reviewer could be determined for this task in the selected workspace." }
+}
+
+export function pendingTaskReviews(state: OsState, clientId = state.selectedClientId): TaskReviewItem[] {
+  return state.tasks
+    .filter((task) => task.clientId === clientId && task.status === "Submitted for Review")
+    .map((task) => {
+      const approval = state.approvals.find((row) => row.clientId === clientId && row.taskId === task.id && row.status === "Pending Review") ?? null
+      const resolved = resolveTaskReviewer(state, task)
+      return {
+        task,
+        approval,
+        approvalId: approval?.id ?? `derived:${task.id}`,
+        reviewerId: resolved.reviewer?.id ?? null,
+        blockedReason: resolved.reviewer ? null : resolved.reason,
+        submission: approval?.submission || task.evidence || "",
+      }
+    })
+}
+
+export function visibleTaskReviews(state: OsState) {
+  const actor = actorFor(state)
+  const rows = pendingTaskReviews(state)
+  if (state.perspective === "va") {
+    const vaIds = new Set(eligibleTaskAssignees(state).map((row) => row.id))
+    return rows.filter((row) => vaIds.has(row.task.assignedTo))
+  }
+  return rows.filter((row) => row.reviewerId === actor.id || Boolean(row.blockedReason))
+}
+
+export function workspaceVisiblePendingReviews(state: OsState) {
+  return pendingTaskReviews(state).filter((row) => canViewTaskCollaboration(state, row.task))
+}
+
+export function actorCanDecideReview(state: OsState, review: TaskReviewItem) {
+  if (state.perspective !== "client" && state.perspective !== "csm") return false
+  if (!hasPermission(state, "approvals")) return false
+  if (review.blockedReason || !review.reviewerId) return false
+  const actor = actorFor(state)
+  if (actor.clientId !== review.task.clientId || actor.id !== review.reviewerId) return false
+  const assignee = workspacePerson(state, review.task.assignedTo, review.task.clientId)
+  if (assignee?.role === "va" && actor.id === assignee.id) return false
+  if (review.approval && actor.id === review.approval.submittedBy) return false
+  return review.task.status === "Submitted for Review"
+}
+
+function uniqueApprovalId(state: OsState) {
+  let value = id("AP")
+  while (state.approvals.some((row) => row.id === value)) value = id("AP")
+  return value
+}
+
+function materializeTaskReview(state: OsState, task: Task, submittedBy: string) {
+  const existing = state.approvals.find((row) => row.clientId === task.clientId && row.taskId === task.id && row.status === "Pending Review")
+  if (existing) return existing
+  const resolved = resolveTaskReviewer(state, task)
+  if (!resolved.reviewer) return null
+  const previous = state.approvals.filter((row) => row.taskId === task.id)
+  const approval: Approval = {
+    id: uniqueApprovalId(state),
+    clientId: task.clientId,
+    dealId: task.dealId ?? "",
+    taskId: task.id,
+    type: "Task review",
+    submittedBy,
+    approverId: resolved.reviewer.id,
+    version: previous.reduce((max, row) => Math.max(max, row.version), 0) + 1,
+    submission: task.evidence ?? "",
+    status: "Pending Review",
+    submittedAt: state.simulatedNow,
+    decidedAt: null,
+    comments: [],
+  }
+  state.approvals.unshift(approval)
+  return approval
+}
+
+function notifyReviewer(state: OsState, task: Task, approval: Approval, reviewer: Person) {
+  notify(state, {
+    clientId: task.clientId,
+    userId: reviewer.id,
+    role: reviewer.role,
+    title: "VA submitted completed work",
+    body: `${task.id} ${task.title} is ready for review.${approval.submission.trim() ? ` ${approval.submission.trim()}` : ""}`,
+    priority: "High",
+    actionRequired: true,
+    href: "tasks",
+    dedupeKey: `approval-pending:${approval.id}:${reviewer.id}`,
+  })
+}
+
+function uniqueTaskId(state: OsState) {
+  let value = id("T")
+  while (state.tasks.some((row) => row.id === value)) value = id("T")
+  return value
+}
+
+function canAssignTasks(perspective: Role) {
+  return perspective === "client" || perspective === "csm"
 }
 
 function resolveNotifications(state: OsState, prefix: string) {
@@ -117,20 +278,31 @@ export function isolateRecord(_state: OsState, clientId: string, recordClientId:
   return clientId === recordClientId
 }
 
-export function applyAction(current: OsState, action: OsAction): { state: OsState; error?: string; scenario?: ScenarioResult } {
+export function applyAction(current: OsState, action: OsAction): { state: OsState; error?: string; scenario?: ScenarioResult; validation?: StageTransitionEvaluation } {
   if (action.type === "resetSandbox") {
     if (!action.confirm) return { state: current, error: "Reset requires confirmation." }
     return { state: seedOsState() }
   }
+  if (mismatchedWorkspaceAction(current.selectedClientId, action as OsAction & { clientId?: string })) {
+    return { state: current, error: "Cross-client workspace access rejected." }
+  }
+  const workspace = applyWorkspaceAction(current, action)
+  if (workspace) return workspace
   const state = clone(current)
-  const actor = actorFor(state)
   try {
+    const actor = actorFor(state)
+    if (!workspaceMember(state, state.selectedClientId)) return { state: current, error: "The acting user is outside the selected client workspace." }
     if (action.type === "setPerspective") {
       state.perspective = action.perspective
       return { state }
     }
     if (action.type === "setClient") {
-      if (!state.clients.some((row) => row.id === action.clientId)) return { state: current, error: "Unknown client workspace." }
+      const client = state.clients.find((row) => row.id === action.clientId)
+      if (!client) return { state: current, error: "Unknown client workspace." }
+      if (client.archived) return { state: current, error: "This workspace is archived." }
+      if (!workspaceMember({ ...state, selectedClientId: action.clientId }, action.clientId, state.perspective)) {
+        return { state: current, error: "The acting user is outside the selected client workspace." }
+      }
       state.selectedClientId = action.clientId
       return { state }
     }
@@ -139,27 +311,51 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
       return { state }
     }
     if (action.type === "createTask") {
-      if (state.perspective === "va") return { state: current, error: "A VA cannot assign a new client task in this sandbox." }
-      if (action.dealId && !canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
+      if (!canAssignTasks(state.perspective)) return { state: current, error: "Only the client or CSM perspective can assign a task in this sandbox." }
+      if (actor.clientId !== state.selectedClientId) return { state: current, error: "The acting user is outside the selected client workspace." }
+      if (!hasPermission(state, "tasks")) return { state: current, error: "The current sandbox role does not have tasks permission in the active workspace configuration." }
+      const title = action.title.trim()
+      const description = action.description.trim()
+      const dealId = action.dealId?.trim() ? action.dealId.trim() : null
+      const dueAt = action.dueAt.trim()
+      if (!title) return { state: current, error: "Task title is required." }
+      if (!description) return { state: current, error: "Task description is required." }
+      if (!action.assignedTo.trim()) return { state: current, error: "Select a VA in this workspace to assign the task." }
+      if (!dueAt || Number.isNaN(Date.parse(dueAt))) return { state: current, error: "A valid task deadline is required." }
+      if (!["Low", "Medium", "High", "Urgent"].includes(action.priority)) return { state: current, error: "Task priority is required." }
+      if (dealId && !canSeeDeal(state, dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
       const assignee = person(state, action.assignedTo)
       if (!assignee || assignee.clientId !== state.selectedClientId) return { state: current, error: "Assignee is outside the selected client workspace." }
+      if (assignee.role !== "va") return { state: current, error: "Tasks can only be assigned to a VA in the selected workspace." }
+      const duplicate = state.tasks.find((row) =>
+        row.clientId === state.selectedClientId
+        && row.title === title
+        && row.description === description
+        && row.dealId === dealId
+        && row.assignedTo === assignee.id
+        && row.createdBy === actor.id
+        && row.priority === action.priority
+        && row.dueAt === dueAt
+        && row.status === "Assigned"
+        && !row.acknowledged
+      )
+      if (duplicate) return { state: current, error: `This task was already created as ${duplicate.id}.` }
       const task: Task = {
-        id: id("T"),
+        id: uniqueTaskId(state),
         clientId: state.selectedClientId,
-        dealId: action.dealId,
-        title: action.title.trim(),
-        description: action.description.trim(),
-        assignedTo: action.assignedTo,
+        dealId,
+        title,
+        description,
+        assignedTo: assignee.id,
         createdBy: actor.id,
         priority: action.priority,
-        dueAt: action.dueAt,
+        dueAt,
         status: "Assigned",
-        waitingOn: assignee.role === "client" ? "Client" : "VA",
+        waitingOn: "VA",
         evidence: null,
         acknowledged: false,
         createdAt: state.simulatedNow,
       }
-      if (!task.title) return { state: current, error: "Task title is required." }
       state.tasks.unshift(task)
       notify(state, {
         clientId: task.clientId,
@@ -178,67 +374,100 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
     if (action.type === "acknowledgeTask" || action.type === "startTask" || action.type === "submitTask") {
       const task = state.tasks.find((row) => row.id === action.taskId)
       if (!task || task.clientId !== state.selectedClientId) return { state: current, error: "Task is outside the selected client workspace." }
+      if (!hasPermission(state, "tasks")) return { state: current, error: "The current sandbox role does not have tasks permission in the active workspace configuration." }
       const assignee = person(state, task.assignedTo)
       if (state.perspective === "va" && assignee?.role !== "va") {
         return { state: current, error: "This task is not assigned to a VA in the selected workspace." }
       }
       if (action.type === "acknowledgeTask") {
+        if (task.acknowledged) return { state }
         task.acknowledged = true
         activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} acknowledged ${task.id}.` })
       }
       if (action.type === "startTask") {
+        if (!["Not Started", "Assigned", "Revision Required", "Awaiting VA"].includes(task.status)) {
+          return { state: current, error: "This task cannot be started from its current status." }
+        }
         task.status = "In Progress"
         task.waitingOn = "VA"
         activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} started ${task.id}.` })
       }
       if (action.type === "submitTask") {
         if (state.perspective !== "va") return { state: current, error: "Only the VA perspective can submit completed work." }
-        task.status = "Submitted for Review"
-        task.waitingOn = "Client"
-        task.evidence = action.evidence.trim()
-        const client = state.people.find((row) => row.clientId === task.clientId && row.role === "client")
-        if (!client) return { state: current, error: "Client approver is missing." }
-        const approval: Approval = {
-          id: id("AP"),
-          clientId: task.clientId,
-          dealId: task.dealId ?? "",
-          taskId: task.id,
-          type: "Document review",
-          submittedBy: actor.id,
-          approverId: client.id,
-          version: 1,
-          submission: task.evidence,
-          status: "Pending Review",
-          submittedAt: state.simulatedNow,
-          decidedAt: null,
-          comments: [],
+        if (!["Not Started", "Assigned", "In Progress", "Revision Required", "Awaiting VA"].includes(task.status)) {
+          return { state: current, error: "This task cannot be submitted from its current status." }
         }
-        state.approvals.unshift(approval)
-        notify(state, {
-          clientId: task.clientId,
-          userId: client.id,
-          role: "client",
-          title: "VA submitted completed work",
-          body: `${task.id} is ready for review.`,
-          priority: "High",
-          actionRequired: true,
-          href: "approvals",
-          dedupeKey: `approval-pending:${approval.id}:${client.id}`,
-        })
+        const evidence = action.evidence.trim()
+        if (!evidence) return { state: current, error: "Submission evidence is required." }
+        if (state.approvals.some((row) => row.taskId === task.id && row.status === "Pending Review")) {
+          return { state: current, error: "This task is already waiting for review." }
+        }
+        task.status = "Submitted for Review"
+        task.evidence = evidence
+        const resolved = resolveTaskReviewer(state, task)
+        if (!resolved.reviewer) {
+          task.waitingOn = null
+          activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} submitted ${task.id} for review, but no authorized reviewer could be determined.` })
+          return { state }
+        }
+        task.waitingOn = resolved.reviewer.role === "csm" ? "CSM" : "Client"
+        const approval = materializeTaskReview(state, task, actor.id)
+        if (!approval) {
+          task.waitingOn = null
+          return { state }
+        }
+        notifyReviewer(state, task, approval, resolved.reviewer)
         resolveNotifications(state, `task-assigned:${task.id}:`)
-        activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} submitted ${task.id} for review.` })
+        resolveNotifications(state, `task-revision:${task.id}:`)
+        evaluateWorkspaceNotifications(state, task.clientId)
+        activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} submitted ${task.id} for review. Submission: ${evidence}` })
       }
       return { state }
     }
     if (action.type === "decideApproval") {
-      if (state.perspective !== "client") return { state: current, error: "Only the client perspective can approve or request revisions." }
-      const approval = state.approvals.find((row) => row.id === action.approvalId)
+      if (state.perspective !== "client" && state.perspective !== "csm") {
+        return { state: current, error: "Only an authorized Client or CSM reviewer can approve or request revisions." }
+      }
+      if (!hasPermission(state, "approvals")) return { state: current, error: "The current sandbox role does not have approvals permission in the active workspace configuration." }
+      let approval = state.approvals.find((row) => row.id === action.approvalId) ?? null
+      if (!approval && action.approvalId.startsWith("derived:")) {
+        const taskId = action.approvalId.slice("derived:".length)
+        const task = state.tasks.find((row) => row.id === taskId && row.clientId === state.selectedClientId)
+        if (!task || task.status !== "Submitted for Review") return { state: current, error: "Approval is outside the selected client workspace." }
+        approval = materializeTaskReview(state, task, task.assignedTo)
+      }
       if (!approval || approval.clientId !== state.selectedClientId) return { state: current, error: "Approval is outside the selected client workspace." }
+      if (approval.status !== "Pending Review") return { state: current, error: "This approval already has a decision." }
+      const task = state.tasks.find((row) => row.id === approval.taskId) ?? null
+      const review = task
+        ? pendingTaskReviews(state).find((row) => row.task.id === task.id) ?? {
+          task,
+          approval,
+          approvalId: approval.id,
+          reviewerId: approval.approverId,
+          blockedReason: null,
+          submission: approval.submission,
+        }
+        : null
+      const authorizedReviewerId = review?.reviewerId ?? approval.approverId
+      if (actor.id !== authorizedReviewerId) return { state: current, error: "This reviewer is not authorized to decide the selected submission." }
+      if (review && !actorCanDecideReview(state, { ...review, approval, approvalId: approval.id, reviewerId: authorizedReviewerId })) {
+        return { state: current, error: "This reviewer is not authorized to decide the selected submission." }
+      }
+      approval.approverId = authorizedReviewerId
+      const assignee = task ? person(state, task.assignedTo) : null
+      if (actor.id === approval.submittedBy || (assignee?.role === "va" && actor.id === assignee.id)) {
+        return { state: current, error: "Self-approval is not allowed." }
+      }
+      if (approval.clientId !== actor.clientId) return { state: current, error: "Approval is outside the selected client workspace." }
+      const comment = action.comment.trim()
+      if (action.decision === "Revision Requested" && comment.length < 8) {
+        return { state: current, error: "Revision feedback is required." }
+      }
       approval.status = action.decision
       approval.decidedAt = state.simulatedNow
-      if (action.comment.trim()) approval.comments.push(action.comment.trim())
-      const task = state.tasks.find((row) => row.id === approval.taskId)
-      const va = person(state, approval.submittedBy)
+      if (comment) approval.comments.push(comment)
+      const va = person(state, task?.assignedTo ?? approval.submittedBy)
       if (task) {
         if (action.decision === "Approved") {
           task.status = "Completed"
@@ -256,24 +485,46 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
           clientId: approval.clientId,
           userId: va.id,
           role: va.role,
-          title: action.decision === "Approved" ? "Client approved submitted work" : "Client requested revisions",
-          body: `${approval.id} was marked ${action.decision}.`,
+          title: action.decision === "Approved" ? "Reviewer approved submitted work" : action.decision === "Revision Requested" ? "Reviewer requested revisions" : "Reviewer rejected submitted work",
+          body: `${task?.id ?? approval.id} was marked ${action.decision}.${comment ? ` ${comment}` : ""}`,
           priority: "High",
           actionRequired: action.decision !== "Approved",
           href: "tasks",
           dedupeKey: `approval-decision:${approval.id}:${action.decision}:${va.id}`,
         })
+        if (action.decision === "Revision Requested" && task) {
+          notify(state, {
+            clientId: approval.clientId,
+            userId: va.id,
+            role: va.role,
+            title: "Revision required",
+            body: `${task.id} needs revision: ${comment}`,
+            priority: "High",
+            actionRequired: true,
+            href: "tasks",
+            dedupeKey: `task-revision:${task.id}:${va.id}`,
+          })
+        }
       }
       resolveNotifications(state, `approval-pending:${approval.id}:`)
       resolveNotifications(state, `first-reminder:${approval.id}:`)
       resolveNotifications(state, `second-reminder:${approval.id}:`)
       resolveNotifications(state, `csm-escalation:${approval.id}:`)
-      activity(state, { clientId: approval.clientId, dealId: approval.dealId, taskId: approval.taskId, actorId: actor.id, text: `${actor.name} marked ${approval.id} ${action.decision}.` })
+      evaluateWorkspaceNotifications(state, approval.clientId)
+      activity(state, {
+        clientId: approval.clientId,
+        dealId: approval.dealId,
+        taskId: approval.taskId,
+        actorId: actor.id,
+        text: `${actor.name} marked ${approval.id} ${action.decision}.${comment ? ` Feedback: ${comment}` : ""}`,
+      })
       return { state }
     }
     if (action.type === "sendMessage") {
       if (!action.body.trim()) return { state: current, error: "Message text is required." }
+      if (!hasPermission(state, "records")) return { state: current, error: "The current sandbox role does not have records permission in the active workspace configuration." }
       if (action.internal && state.perspective !== "csm") return { state: current, error: "Internal management notes are limited to the CSM perspective." }
+      if (action.internal && !hasPermission(state, "sensitive")) return { state: current, error: "The current sandbox role does not have sensitive permission in the active workspace configuration." }
       if (action.dealId && !canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
       state.messages.unshift({
         id: id("M"),
@@ -292,7 +543,10 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
     }
     if (action.type === "markRead") {
       const row = state.notifications.find((item) => item.id === action.notificationId)
-      if (row) row.read = true
+      if (!row || row.clientId !== state.selectedClientId || row.role !== state.perspective) {
+        return { state: current, error: "Notification is outside the selected workspace or perspective." }
+      }
+      row.read = true
       return { state }
     }
     if (action.type === "markAllRead") {
@@ -304,6 +558,12 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
     if (action.type === "advanceTime") {
       state.simulatedNow = new Date(Date.parse(state.simulatedNow) + action.hours * 36e5).toISOString()
       processEscalations(state)
+      evaluateWorkspaceNotifications(state)
+      return { state }
+    }
+    if (action.type === "evaluateNotifications") {
+      processEscalations(state)
+      evaluateWorkspaceNotifications(state)
       return { state }
     }
     if (action.type === "resetClock") {
@@ -311,6 +571,7 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
       return { state }
     }
     if (action.type === "uploadDocument") {
+      if (!hasPermission(state, "documents")) return { state: current, error: "The current sandbox role does not have documents permission in the active workspace configuration." }
       if (!canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
       if (!action.content.trim() || action.content.length > 20000) return { state: current, error: "Upload a text document under 20,000 characters." }
       const existing = state.documents.find((row) => row.dealId === action.dealId && row.folder === action.folder && row.name === action.name)
@@ -345,31 +606,57 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
         }
       }
       activity(state, { clientId: state.selectedClientId, dealId: action.dealId, taskId: null, actorId: actor.id, text: `${actor.name} uploaded ${action.name}.` })
+      evaluateWorkspaceNotifications(state, state.selectedClientId)
       return { state }
     }
     if (action.type === "changeStage") {
+      if (!hasPermission(state, "records")) return { state: current, error: "The current sandbox role does not have records permission in the active workspace configuration." }
       const deal = state.deals.find((row) => row.id === action.dealId)
       if (!deal || deal.clientId !== state.selectedClientId) return { state: current, error: "Deal is outside the selected client workspace." }
-      const critical: DealStage[] = ["Under Contract", "Due Diligence", "Title and Escrow", "Closing Scheduled", "Closed"]
-      if (critical.includes(action.stage) && deal.blocked) return { state: current, error: deal.blockedReason ?? "This deal is blocked." }
-      if (action.stage === "Closed") {
-        const missing = state.documents.some((row) => row.dealId === deal.id && row.status === "Missing")
-        const pending = state.approvals.some((row) => row.dealId === deal.id && row.status === "Pending Review")
-        if (missing || pending) return { state: current, error: "Closing requires missing documents and pending approvals to be cleared." }
-      }
+      const validation = evaluateStageTransition(state, deal.id, action.stage)
+      if (!validation.allowed) return { state: current, error: validation.error ?? "The stage change was blocked.", validation }
+      if (deal.stage === action.stage) return { state }
       deal.stage = action.stage
       activity(state, { clientId: deal.clientId, dealId: deal.id, taskId: null, actorId: actor.id, text: `${actor.name} moved ${deal.id} to ${action.stage}.` })
-      return { state }
+      return { state, validation }
     }
     if (action.type === "reassignTask") {
-      if (state.perspective !== "csm" && state.perspective !== "client") return { state: current, error: "Only the client or CSM perspective can reassign a task." }
+      if (!canAssignTasks(state.perspective)) return { state: current, error: "Only the client or CSM perspective can reassign a task." }
+      if (!hasPermission(state, "tasks")) return { state: current, error: "The current sandbox role does not have tasks permission in the active workspace configuration." }
       const task = state.tasks.find((row) => row.id === action.taskId)
       const assignee = person(state, action.assignedTo)
       if (!task || task.clientId !== state.selectedClientId || !assignee || assignee.clientId !== state.selectedClientId) {
         return { state: current, error: "Task or assignee is outside the selected client workspace." }
       }
+      if (assignee.role !== "va") return { state: current, error: "Tasks can only be assigned to a VA in the selected workspace." }
+      if (task.assignedTo === assignee.id) return { state: current, error: "This task is already assigned to the selected VA." }
+      const previous = person(state, task.assignedTo)
       task.assignedTo = assignee.id
       activity(state, { clientId: task.clientId, dealId: task.dealId, taskId: task.id, actorId: actor.id, text: `${actor.name} reassigned ${task.id} to ${assignee.name}.` })
+      notify(state, {
+        clientId: task.clientId,
+        userId: assignee.id,
+        role: assignee.role,
+        title: "New task assigned",
+        body: `${task.id} ${task.title}`,
+        priority: task.priority,
+        actionRequired: true,
+        href: "tasks",
+        dedupeKey: `task-assigned:${task.id}:${assignee.id}`,
+      })
+      if (previous && previous.id !== assignee.id) {
+        notify(state, {
+          clientId: task.clientId,
+          userId: previous.id,
+          role: previous.role,
+          title: "Task reassigned",
+          body: `${task.id} ${task.title} was reassigned to ${assignee.name}.`,
+          priority: task.priority,
+          actionRequired: false,
+          href: "tasks",
+          dedupeKey: `task-reassigned:${task.id}:${previous.id}:${assignee.id}`,
+        })
+      }
       return { state }
     }
     if (action.type === "runScenario") {
@@ -406,7 +693,7 @@ function runScenario(start: OsState, scenario: "A" | "B" | "C" | "D" | "H"): { s
       step({ type: "decideApproval", approvalId: approval.id, decision: "Approved", comment: "Approved in scenario A." })
       step({ type: "setPerspective", perspective: "va" })
       const done = state.tasks.find((row) => row.id === task.id)?.status === "Completed"
-      const vaDecision = state.notifications.some((row) => row.userId === "pr-va-acq" && row.title === "Client approved submitted work")
+      const vaDecision = state.notifications.some((row) => row.userId === "pr-va-acq" && (row.title === "Reviewer approved submitted work" || row.title === "Client approved submitted work"))
       const passed = vaNotice && done && vaDecision
       return { state, scenario: { scenario: "A", status: passed ? "passed" : "failed", expected: "Task completes after client approval and both roles receive notifications.", actual: passed ? "Collaboration loop completed." : "A required notification or status was missing.", logs } }
     }
@@ -424,7 +711,7 @@ function runScenario(start: OsState, scenario: "A" | "B" | "C" | "D" | "H"): { s
       const second = state.approvals[0]
       step({ type: "setPerspective", perspective: "client" })
       step({ type: "decideApproval", approvalId: second.id, decision: "Approved", comment: "Revised version approved." })
-      const passed = state.tasks.find((row) => row.id === task.id)?.status === "Completed" && second.version === 1
+      const passed = state.tasks.find((row) => row.id === task.id)?.status === "Completed" && second.version === 2
       return { state, scenario: { scenario: "B", status: passed ? "passed" : "failed", expected: "Revision request returns work to the VA, then a new submission can be approved.", actual: passed ? "Revision loop completed." : "Revision loop did not complete.", logs } }
     }
     if (scenario === "C") {
@@ -447,6 +734,11 @@ function runScenario(start: OsState, scenario: "A" | "B" | "C" | "D" | "H"): { s
     }
     if (scenario === "D") {
       step({ type: "setPerspective", perspective: "csm" })
+      step({ type: "submitConfigReview", clientId: "purchrock" })
+      step({ type: "setPerspective", perspective: "client" })
+      step({ type: "approveConfig", clientId: "purchrock" })
+      step({ type: "setPerspective", perspective: "csm" })
+      step({ type: "publishConfig", clientId: "purchrock" })
       const blocked = applyAction(state, { type: "changeStage", dealId: "PR-2026-005", stage: "Due Diligence" })
       const blockedOk = Boolean(blocked.error)
       logs.push(blocked.error ?? "stage change unexpectedly succeeded")
@@ -472,4 +764,12 @@ export function visibleNav(role: Role) {
   if (role === "client") return all.filter((id) => id !== "sandbox")
   if (role === "va") return all.filter((id) => !["reports", "configuration", "sandbox"].includes(id))
   return all
+}
+
+export function visibleNavFor(state: OsState) {
+  return visibleNav(state.perspective).filter((id) => {
+    if (id === "reports" && !hasPermission(state, "reporting")) return false
+    if (id === "configuration" && !hasPermission(state, "configuration")) return false
+    return true
+  })
 }

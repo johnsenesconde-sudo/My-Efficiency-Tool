@@ -7,6 +7,7 @@ From `C:\Users\Admin\Desktop\AI Project`:
 ```powershell
 $env:Path = "C:\Program Files\nodejs;" + $env:Path
 npm test
+npm run lint
 npm run build
 ```
 
@@ -16,8 +17,41 @@ Current automated tests:
 - `tests/dead-lead.test.ts`
 - `tests/acquisitions.test.ts`
 - `tests/reva-os.test.ts`
+- `tests/reva-os-workspaces.test.ts`
+- `tests/reva-os-tasks.test.ts`
+- `tests/reva-os-review.test.ts`
+- `tests/reva-os-feedback.test.ts`
+- `tests/reva-os-permissions.test.ts`
+- `tests/reva-os-workflow.test.ts`
+- `tests/reva-os-notifications.test.ts`
+- `tests/reva-os-readiness.test.ts`
+- `tests/reva-os-uat.test.ts`
 
-On 21 December 2026, after the Acquisitions V2 local work, `npm test` passed 26 tests and `npm run build` succeeded.
+On 22 December 2026, after the Client Workspaces UAT audit, `npm test` passed 45 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded.
+
+Later the same day, after the task-assignment fix, `npm test` passed 56 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in task assignment UI was not verified because the browser session showed Sign in.
+
+Later the same day, after the workspace-switch fix, `npm test` passed 57 tests. After the task-review handoff fix, `npm test` passed 66 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in review UI was not verified because the browser session showed Sign in.
+
+Later the same day, after the collaboration feedback fix, `npm test` passed 79 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in VA revision-feedback UI was not verified because the browser session showed Sign in.
+
+Later the same day, after the VA submission comment Overview fix, `npm test` passed 89 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Overview UI was not verified because the available browser session showed Sign in.
+
+Later the same day, after the workspace isolation and permission enforcement phase, `npm test` passed 103 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Client Workspaces UI was not verified because the available browser session showed Sign in. The user manually validated the Client–VA–CSM collaboration lifecycle. That is distinct from independently automated browser testing.
+
+Later the same day, after the over-ceiling permissions save fix, `npm test` passed 104 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. The user screenshot showed the role-limit error on Client Configuration. The agent browser session was not used to re-verify that signed-in screen.
+
+Later the same day, after the CSM-routed collaboration visibility fix, `npm test` passed 108 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Overview, Tasks, and Approval Center were not verified because the agent browser session showed Sign in.
+
+Later the same day, after the published workflow enforcement phase, `npm test` passed 120 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Pipeline, Overview, and deal-detail workflow UI were not verified because the agent browser session showed Sign in.
+
+Later the same day, after the notification timing phase, `npm test` passed 139 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Overview, Notifications, Sandbox clock, task, approval, and deal reminder UI were not verified because the agent browser session showed Sign in.
+
+Later the same day, a ChatGPT handoff verification pass again ran `npm test` and got 139 passed, `npm run lint` with existing warnings, and `npm run build` succeeded. The live store hash was `EDCB7A64E7092978FC1E1642AE0A2F3CDF5CFE41F3146AABE5B8030E9B378683` and stayed unchanged during that pass. Signed-in UI remained unverified because the agent browser session showed Sign in. The user was doing a manual notification walkthrough; that walkthrough was not recorded as completed.
+
+Later the same day, after the workspace readiness and onboarding validation phase, `npm test` passed 149 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Client Workspaces readiness UI was not verified because the agent browser session showed Sign in.
+
+Later the same day, a Client Workspaces re-audit first ran `npm test` and got 149 passed. After SOP file upload, submit-from-Published versioning, and deal-migrate UI fixes, `npm test` passed 159 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. The live store hash stayed `7EAF12B9C6503B9A4007ED719C11D68B461632004DBF316AB65A96DFE0EF51AF`. Signed-in Client Workspaces UI was not verified because the agent browser session showed Sign in.
 
 ## Pass rules
 
@@ -26,6 +60,8 @@ On 21 December 2026, after the Acquisitions V2 local work, `npm test` passed 26 
 - `partial_review_required` is partial.
 - A missing webhook, 403 credential rejection, timeout, or malformed body is a failed or not-configured run.
 - Historical notes in the project seed are not dashboard runs.
+- A visible UI control is not evidence that a requirement works.
+- Engine tests are not signed-in browser verification.
 
 ## Dead Lead checks
 
@@ -79,6 +115,155 @@ These live checks are Pending or Blocked until a real n8n response is received:
 
 Do not mark those live checks passed until a real n8n report has been received and validated. A synthetic event pass does not mean Five9 is connected.
 
+## Real Estate OS task assignment checks
+
+Local automated tests cover:
+
+- Client assignment of a PurchRock task to a workspace VA
+- CSM assignment of a PurchRock task to a second workspace VA
+- VA-scoped visibility of both tasks and assignment notifications
+- JSON persistence round trip of the created tasks
+- Northline isolation from PurchRock tasks
+- Rejection of a cross-workspace assignee
+- Rejection of a stale deal from another workspace
+- Required-field errors
+- Duplicate identical submissions
+- VA assignment denial and the existing collaboration scenario
+
+Those tests are engine and in-memory checks. They are not signed-in browser verification.
+
+## Real Estate OS task review checks
+
+Local automated tests cover:
+
+- Client-assigned and CSM-assigned VA submissions persist Submitted for Review plus a linked approval
+- Client and CSM reviewers see only the submissions routed to them
+- Unrelated reviewers, including the other workspace role and the VA, cannot approve those submissions
+- Approval Center eligibility, Overview pending-review counts, and reviewer notifications
+- Revision feedback, VA resubmission, and later approval
+- Duplicate submit and duplicate decision rejection
+- Workspace switching and Northline isolation from PurchRock submissions
+- Persistence round trip of submitted tasks
+- Discoverability of an already submitted task from persisted records without a new VA submit
+
+Those tests are engine and in-memory checks. They are not signed-in browser verification. Live task `T-v6m5z8` was later completed in the sandbox store. That later store change is not signed-in verification by the review-handoff pass.
+
+## Real Estate OS collaboration feedback checks
+
+Local automated tests cover:
+
+- Client and CSM revision comments visible to the assigned VA from the persisted approval record
+- Existing revision records, including a `T-7yw69s` / `AP-xrg0wi` fixture, discoverable without another revision request
+- Empty or whitespace-only revision comments rejected
+- Multiple revision cycles preserving separate historical comments
+- Resubmission and later approval preserving previous reviewer feedback
+- Notification content referencing the correct task, and reading a notification leaving task feedback in place
+- Overview pending-approval counters dropping after a revision, with the VA revision queue still showing the task
+- Unauthorized Northline and VA access to PurchRock feedback rejected
+- Persistence round trip and workspace switching preserving the correct feedback visibility
+- Duplicate revision decisions and repeated acknowledgements not creating extra notifications or history
+- Existing assignment and review behavior remaining functional
+- Missing legacy revision comments identified instead of invented
+
+Those tests are engine and in-memory checks. They are not signed-in browser verification. Live task `T-7yw69s` was later resubmitted in the sandbox store and is now `Submitted for Review` with evidence `updated evidence`. That later store change is not signed-in verification by the earlier revision-feedback pass.
+
+## Real Estate OS VA submission comment checks
+
+Local automated tests cover:
+
+- VA submission comments persist on `task.evidence` and `approval.submission`
+- Client Overview review and task rows show the VA submission comment for a Client-assigned task
+- CSM Overview review rows show the VA submission comment for a CSM-assigned task
+- VA Overview still shows reviewer revision feedback
+- After resubmit, reviewer Overview shows the new VA comment and history keeps the earlier revision comment
+- Existing submitted records, including a `T-7yw69s` / `AP-zkvh9b` fixture with `updated evidence`, are discoverable without another submit
+- Persistence round trip of VA submission comments
+- Northline isolation from PurchRock VA comments
+- Reading a submission notification does not hide the VA comment
+- Missing VA submission comments identified instead of invented
+
+Those tests are engine and in-memory checks. They are not signed-in browser verification.
+
+## Real Estate OS workspace switch checks
+
+Local automated tests cover:
+
+- `setClient` from PurchRock to Northline updates `selectedClientId`
+- Scoped Northline deals, and Northline workspace configuration, after that switch
+- Switching back to PurchRock excludes Northline deals
+
+Those tests are engine checks. They are not signed-in browser verification of the header selector, toolbar selector, or Client Workspaces dashboard.
+
+## Real Estate OS workspace checks
+
+Local automated tests cover:
+
+- Workspace creation and isolated synthetic people
+- Configuration persistence that does not change the other workspace when `clientId` matches the intended workspace
+- Workflow stage add and reorder
+- Master template versioning that leaves the original locked template unchanged
+- Approval rules scoped to one workspace
+- Publish flow, in-app notification generation, and unchanged deal workflow versions
+- VA perspective blocked from publishing
+- SOP assistant draft proposals that do not publish rules
+- Version 1 store migration
+
+Later workspace isolation and permission tests cover crafted `clientId` rejection and permissions-matrix enforcement. Later workflow tests in `tests/reva-os-workflow.test.ts` cover:
+
+- Complete published requirements allowing an authorized transition
+- Missing required fields, documents, tasks, and pending or rejected approvals blocking a transition
+- Unauthorized transitions and direct action-handler calls
+- Draft workflow changes not overriding a published workflow
+- Existing deals retaining `workflowVersion`
+- PurchRock and Northline using their own configuration
+- Pipeline and Overview stage lists following the published workflow
+- Repeated blocked validation not creating duplicate tasks or notifications
+
+Those tests are engine and in-memory checks. They are not signed-in browser verification.
+
+Later notification tests in `tests/reva-os-notifications.test.ts` cover:
+
+- Initial notification generation and after-hours deferral
+- Reminder before and after the configured interval
+- Business hours, timezone, weekends, holidays, and daylight saving
+- Escalation recipients, duplicate prevention, and resolution stopping later reminders
+- Reading a notification without resolving the underlying item
+- Draft rules not overriding published rules
+- PurchRock and Northline using separate intervals
+- Unauthorized and cross-workspace notification actions
+- Legacy `configs.escalationHours` approval escalations remaining on their own path
+
+Later readiness tests in `tests/reva-os-readiness.test.ts` cover:
+
+- Newly created incomplete workspaces listing every missing required item
+- Readiness updates after a valid approval rule, notification rule, and master template
+- Invalid records not counting as completed requirements
+- Complete configurations submitting for review
+- Unauthorized users unable to bypass validation
+- Draft changes not overriding a published snapshot
+- PurchRock and Northline remaining unchanged
+- Optional starter configuration filling only empty records without publishing
+
+Those tests are engine and in-memory checks. They are not signed-in browser verification.
+
+UAT on 22 December 2026 still failed or found missing:
+
+- SOP file upload
+- Submit-from-Published versioning
+- Deal workflow migration UI
+- Signed-in Client Workspaces and operational workflow UI
+- Signed-in notification timing UI
+
+Signed-in browser checks for the Client Workspaces dashboard remain unverified until a session is available.
+
+Persistence verified on 22 December 2026 without mutating PurchRock or Northline:
+
+- Homepage refresh left `.data/reva-os.json` hash unchanged
+- Restart of this Vite server left the same hash unchanged
+- `loadOsState()` read version 2 and did not rewrite the file
+
+Full UAT table: `docs/CLIENT_WORKSPACES_UAT.md`. Classification: FAIL.
+
 ## UI checks
 
 - Confirm the app is served from this folder on port 1234.
@@ -86,9 +271,18 @@ Do not mark those live checks passed until a real n8n report has been received a
 - Dead Lead Run Lead Analysis must go through `/api/dead-lead/run`.
 - Acquisitions Sample Conversation Test and Run Analysis must go through `/api/acquisitions/analyze`.
 - If the signed-in session is unavailable, record the UI as unverified.
+- On 22 December 2026 the browser showed the Sign in page. Signed-in module smoke remains Blocked.
+
+## Unauthenticated API checks recorded on 22 December 2026
+
+- `GET /` returned 200
+- Real Estate OS, Dead Lead, and Acquisitions private routes returned 401 without a token
+- `POST /api/integrations/five9/events` without a key, and with a wrong key, returned 401
+- Local `POST /api/email` and `POST /functions/v1/sync-start` returned 404 because Email Assistant uses Supabase functions, not a Vite mail API
 
 ## Email Assistant checks
 
 - Do not click Sync Inbox unless the user asks for a live scan.
 - A non-terminal sync row must not leave the desk stuck without a truthful status.
 - Do not deploy local write-back functions until the live schema is verified.
+- The 22 December 2026 UAT did not call live `sync-start`.

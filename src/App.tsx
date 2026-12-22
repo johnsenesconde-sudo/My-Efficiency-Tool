@@ -84,7 +84,8 @@ export default function App() {
   return (
     <main className="flex min-h-svh items-center justify-center bg-[var(--desk)] px-4 py-12 text-[var(--ink)]">
       <div className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-8">
-        <p className="text-xs font-semibold tracking-[0.22em]">EFFICIENCY</p>
+        <p className="text-xs font-semibold tracking-[0.18em] text-[var(--reva-blue)]">REVA</p>
+        <p className="mt-1 text-xs font-medium tracking-[0.16em] text-[var(--ink-soft)]">EFFICIENCY</p>
         {configError ? (
           <>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight">Sign-in is not configured</h1>

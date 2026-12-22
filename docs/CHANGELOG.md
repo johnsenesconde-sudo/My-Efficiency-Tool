@@ -1,5 +1,156 @@
 # Changelog
 
+## 22 December 2026
+
+### Client Workspaces re-audit, SOP upload, publish versioning, and deal migration
+
+- Pre-audit `npm test` passed 149 tests. The live store hash at the start of the re-audit was `7EAF12B9C6503B9A4007ED719C11D68B461632004DBF316AB65A96DFE0EF51AF`.
+- CW-UAT-17: SOP Library now accepts a local `.txt` or `.md` file. `saveSop` stores a sanitized filename and untrusted text, and rejects empty, oversized, binary, and non-text uploads.
+- CW-UAT-27: `submitConfigReview` now requires Draft. A Published configuration cannot return to Under Review at the same version.
+- CW-UAT-29: the deal drawer now exposes a CSM migrate control. The engine records the migration and rejects VA, cross-workspace, no-op, and incompatible-stage attempts.
+- `npm test` passed 159 tests. Lint and build succeeded. This pass did not rewrite `.data/reva-os.json`. Signed-in UI was not verified. Client Workspaces UAT remains FAIL.
+
+### Real Estate OS workspace readiness and onboarding validation
+
+- Submit for review previously returned only the first `validateWorkspaceConfig()` error. A newly created workspace starts without approval rules, notification rules, or master templates, so onboarding failed one requirement at a time.
+- Workspace readiness is now calculated from persisted configuration. The Client Workspaces dashboard lists every missing or invalid required item, optional incomplete settings, lifecycle status, and a link to the relevant section. Submit and publish still run server-side validation and now return every remaining error.
+- An optional starter kit can fill empty required records with existing sandbox defaults. It does not copy another client, overwrite saved records, or publish configuration.
+- `npm test` passed 149 tests. Lint and build succeeded. This pass did not rewrite `.data/reva-os.json`. Signed-in UI was not verified. Client Workspaces UAT remains FAIL.
+
+### ChatGPT handoff verification
+
+- Re-read source, docs, and the live sandbox store. Re-ran `npm test` (139 passed), lint, and build.
+- Updated `docs/CHATGPT_HANDOFF.md` to the verified current state, including the later live store with Cedar Demo. Client Workspaces UAT remains FAIL. Signed-in UI was not verified.
+
+### Real Estate OS notification timing, reminders, and escalations
+
+- `notifyRule()` previously used recipients and priority only. `businessHoursOnly`, `reminderIntervalHours`, and `escalationRule` were stored and not executed. `advanceTime` ran only the legacy `configs.escalationHours` approval path.
+- Published workspace notification rules now execute through `src/reva-os/notifications.ts`. Delivery honors business hours, timezone, operating days, holidays, and daylight saving. Reminders and supported CSM escalations run only while the underlying item remains outstanding. Duplicate reminder and escalation records are prevented. Draft rules do not override a published snapshot.
+- Sandbox testers can advance simulated time or run `evaluateNotifications`. That is manual or simulated evaluation, not a production scheduler. Legacy approval escalations still use `configs.escalationHours`.
+- `npm test` passed 139 tests. Lint and build succeeded. This pass did not rewrite `.data/reva-os.json`. Signed-in UI was not verified. Client Workspaces UAT remains FAIL.
+
+### Real Estate OS published workflow enforcement
+
+- `changeStage` previously used hardcoded blocked-deal and closing checks and did not read workspace stage requirements. Pipeline and Overview also read legacy `configs.stages`. `workflowStagesForDeal` could select a non-published snapshot with the same version number.
+- Deal stage changes now evaluate the published workflow for the deal's `workflowVersion`. Required fields, documents, tasks, approvals, dependencies, responsible roles, blocked-deal, and closing protections are enforced in the engine. Pipeline, Overview, and deal details show the applicable published stages and missing requirements.
+- Draft workflow edits do not apply to existing deals. Live PurchRock deals stay on published version 1. Live Northline has no published workflow, so operational transitions are blocked.
+- `npm test` passed 120 tests. Lint and build succeeded. This pass did not rewrite `.data/reva-os.json`. Signed-in UI was not verified. Client Workspaces UAT remains FAIL.
+
+### Real Estate OS CSM-routed collaboration visibility
+
+- Live `T-dkz03v` remained a CSM-routed PurchRock submission. Client Overview queues, Client Approval Center, and Client notifications did not show it, even though the Overview pending-approvals counter still counted it.
+- Client Overview now lists that submission in Outstanding requests, Waiting on CSM, and Attention, with the stored VA comment. Approval Center shows other workspace pending reviews as read-only. Only the designated CSM reviewer can approve or request a revision.
+- `npm test` passed 108 tests. Lint and build succeeded. This pass did not rewrite `.data/reva-os.json`. Signed-in UI was not verified. Client Workspaces UAT remains FAIL.
+
+### Real Estate OS over-ceiling permissions save
+
+- Live PurchRock draft permissions already stored grants above the new role ceilings. Saving that existing matrix was rejected with `Permission configuration cannot grant authority beyond the role limit.`
+- The Team editor now clamps stored over-ceiling grants for display and save, and disables checkboxes above the role limit. Crafted over-ceiling saves are still rejected by the engine.
+- A failed action no longer marks the sandbox store unavailable, and a stale action error no longer follows the user onto Client Configuration.
+- `npm test` passed 104 tests. The live store was not rewritten by this fix.
+
+### Real Estate OS workspace isolation and permission enforcement
+
+- Bound sandbox workspace writes to the selected workspace and sandbox membership. Crafted `action.clientId` values are rejected by the engine and `POST /api/reva-os/action`.
+- Added a centralized permission evaluator. The UI and engine now enforce the active matrix, role ceilings, designated-reviewer approvals, and deny-by-default unknown permissions. Draft grants after publish do not authorize extra authority.
+- Added `tests/reva-os-permissions.test.ts`. `npm test` passed 103 tests. Lint and build succeeded. The live store hash stayed `58E29EA1A3E5BF7A72322D2F1CD1BAD59830342C34D1AF56876CC623F1C06563`.
+- CW-UAT-06 and CW-UAT-15 are repaired in the sandbox engine. Overall Client Workspaces UAT remains FAIL. Signed-in UI was not verified. The user manually validated the collaboration lifecycle; that is distinct from independently automated browser testing.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Real Estate OS VA submission comments on Overview
+
+- Fixed missing VA submission comments on Overview. The VA comment was already stored as `task.evidence` and `approval.submission`, but Overview cards showed only status and deal, and the deal drawer opened from Overview also omitted that comment.
+- Overview, Tasks, Approval Center, and the deal drawer now read the same collaboration selectors for VA submissions and reviewer revision comments.
+- Existing live records, including `T-7yw69s` with `updated evidence`, become visible without another submit and without rewriting the sandbox store. Missing historical comments are labeled as missing.
+- Added regression tests in `tests/reva-os-feedback.test.ts`. Signed-in Overview UI was not verified. Client Workspaces UAT was not resumed and remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Real Estate OS collaboration feedback
+
+- Fixed missing VA revision feedback. Reviewer comments were already stored on approval records, but the VA task card showed only generic revision text and did not read those comments.
+- Added shared selectors in `src/reva-os/collaboration.ts` so task details, Overview, Approval Center history, and activity views read the same task, approval, activity, and notification records.
+- Existing revision items, including live `T-7yw69s`, are derived from persisted approvals without rewriting the sandbox store. Missing historical comments are labeled as missing.
+- Added `tests/reva-os-feedback.test.ts` and a permanent Collaboration and Feedback Standard in `AGENTS.md`. Signed-in VA feedback UI was not verified. Client Workspaces UAT was not resumed and remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Real Estate OS task review handoff
+
+- Fixed VA task submission so the assigned Client or CSM reviewer can find the submitted task in Tasks, Approval Center, and Overview without requiring a resubmit.
+- Reviewer routing uses the task creator when that person is a Client or CSM in the same workspace, then the persisted approval, then the workspace approval matrix. If no reviewer can be determined, the submission stays blocked instead of opening approval to everyone.
+- Authorized reviewers can approve or request revisions with feedback. Duplicate, unauthorized, and self-approval decisions are rejected. Existing `T-v6m5z8` stayed `Submitted for Review` in the live store.
+- Added `tests/reva-os-review.test.ts`. Signed-in review UI was not verified. Client Workspaces UAT was not resumed and remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Real Estate OS workspace switch isolation
+
+- Fixed Client Workspaces so an open PurchRock dashboard does not stay on screen after the header or toolbar selector switches to Northline.
+- Switching workspace now follows `selectedClientId` for the open configuration dashboard, remounts workspace form drafts, closes a stale deal drawer, and resets document and approval local state.
+- Added an engine test that `setClient` scopes deals and workspace configuration to the selected client. Signed-in PurchRock ↔ Northline switching was not verified because the browser session showed Sign in.
+- Did not repair unrelated Client Workspaces UAT failures. UAT remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Real Estate OS task assignment
+
+- Fixed Client and CSM task assignment so the form lists eligible VAs in the selected workspace and resets the linked deal when the workspace changes.
+- The engine now requires a title, description, VA assignee, priority, and deadline; rejects cross-workspace deals and assignees; and rejects an identical unacknowledged duplicate submission.
+- Assigned VA notifications still use the existing in-app notification records. The VA overview queue now includes open tasks assigned to any VA in the selected workspace.
+- Added `tests/reva-os-tasks.test.ts`. Signed-in assignment UI was not verified. Client Workspaces UAT was not resumed and remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Phase 1 UI modernization
+
+- Refined the existing Phase 1 shell instead of replacing it. The module dock is now a floating compact rail, and the header includes theme, notifications, profile, and a Real Estate OS workspace selector.
+- Added a PurchRock-only light and dark theme that applies when Real Estate OS is open and PurchRock is selected. Command Center, Email Assistant, Settings, sign-in, and Northline keep the default REVA identity.
+- Kept Sandbox, Mock or Connected Test, demonstration perspective, and local store health visible. Connected Test is not treated as a live connection.
+- Extended Real Estate OS Overview with role-aware queues from existing sandbox records. No metrics, trends, or permissions were invented.
+- Used text branding because no authorized PurchRock logo file is in the repository.
+- Did not change data stores, authentication, permission logic, automation behavior, or Client Workspaces UAT classification. UAT remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Phase 1 UI redesign
+
+- Added `docs/DESIGN_SYSTEM.md` and centralized REVA tokens, Geist typography, status colors, and reduced-motion rules.
+- Replaced the overcrowded top navigation with a module dock, contextual sidebar, and narrow-screen alternative. Existing destinations were kept.
+- Replaced the oversized Real Estate OS sandbox panel with a compact toolbar that keeps Sandbox, Mock or Connected Test, and demonstration perspective visible.
+- Redesigned Real Estate OS Overview from existing `metrics()` and client-scoped records. No metrics, trends, or activity were invented.
+- Did not change data stores, authentication, permission logic, automation behavior, or Client Workspaces UAT classification. UAT remains FAIL.
+- Did not commit, push, deploy, reset data, or trigger live automation.
+
+### Client Workspaces UAT audit
+
+- Completed a read-only and in-memory UAT of Client Workspaces against the approved configuration-center requirements.
+- Classified the module as FAIL. Full report: `docs/CLIENT_WORKSPACES_UAT.md`.
+- Wrote a ChatGPT handoff pack at `docs/CHATGPT_HANDOFF.md`.
+- Corrected architecture overclaims about backend cross-client rejection for workspace config actions.
+- Did not mutate PurchRock or Northline, send communications, commit, deploy, or start the next development phase.
+
+Verified:
+
+- Port 1234 served this folder. Homepage HTTP 200 before and after a safe restart of this Vite server.
+- `npm test` passed 45 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated Real Estate OS, Dead Lead, Acquisitions, and Five9 relay routes returned 401.
+- `.data/reva-os.json` hash stayed unchanged. `loadOsState()` read version 2 without rewriting the file.
+- In-memory engine checks confirmed the create/configure/publish loop and several denied actions.
+
+Failed or missing:
+
+- Cross-client workspace config writes
+- Permissions-matrix enforcement
+- Stage-requirement enforcement on deal movement
+- Workspace notification reminder, business-hours, and escalation execution
+- SOP file upload
+- Signed-in UI, because the browser showed Sign in
+
+### Client Workspaces configuration center
+
+- Turned Real Estate OS Client Workspaces into a configuration and onboarding center for each sandbox client.
+- Added workspace create, open, edit, archive, search, filter, and nine configuration sections.
+- Added draft, review, approve, publish, and archive states, plus version history.
+- Kept existing deals on their recorded workflow version unless a CSM migrates them.
+- Did not redesign the other Real Estate OS tabs, create Supabase tables, deploy, or send communications.
+
+Earlier same-day implementation notes remain historical. The UAT audit above is the current verification record.
+
 ## 21 December 2026
 
 ### Real Estate OS sandbox foundation

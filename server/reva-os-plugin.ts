@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vite"
 import { isolateRecord, scoped } from "../src/reva-os/engine.ts"
+import { mismatchedWorkspaceAction } from "../src/reva-os/permissions.ts"
 import type { OsAction } from "../src/reva-os/types.ts"
 import { loadOsState, mutateOsState } from "./reva-os-store.ts"
 
@@ -73,12 +74,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
       json(res, 400, { ok: false, error: "A sandbox action is required." })
       return true
     }
-    const result = mutateOsState(action)
-    if (result.error) {
-      json(res, 400, { ok: false, error: result.error, state: loadOsState(), scoped: scoped(loadOsState()) })
+    const current = loadOsState()
+    if (mismatchedWorkspaceAction(current.selectedClientId, action)) {
+      json(res, 403, { ok: false, error: "Cross-client workspace access rejected.", state: current, scoped: scoped(current) })
       return true
     }
-    json(res, 200, { ok: true, state: result.state, scoped: scoped(result.state), scenario: result.scenario ?? null })
+    const result = mutateOsState(action)
+    if (result.error) {
+      json(res, result.error === "Cross-client workspace access rejected." ? 403 : 400, { ok: false, error: result.error, validation: result.validation ?? null, state: loadOsState(), scoped: scoped(loadOsState()) })
+      return true
+    }
+    json(res, 200, { ok: true, state: result.state, scoped: scoped(result.state), scenario: result.scenario ?? null, validation: result.validation ?? null })
     return true
   }
 

@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { applyAction } from "../src/reva-os/engine.ts"
+import { migrateOsState } from "../src/reva-os/migrate.ts"
 import { seedOsState } from "../src/reva-os/seed.ts"
 import type { OsAction, OsState } from "../src/reva-os/types.ts"
 
@@ -13,8 +14,10 @@ function ensureDir() {
 export function loadOsState(): OsState {
   try {
     const parsed = JSON.parse(fs.readFileSync(FILE, "utf8")) as OsState
-    if (parsed.version !== 1 || parsed.environment !== "sandbox" || !Array.isArray(parsed.deals)) return seedOsState()
-    return parsed
+    if (parsed.environment !== "sandbox" || !Array.isArray(parsed.deals)) return seedOsState()
+    const migrated = migrateOsState(parsed)
+    if (parsed.version !== 2 || !Array.isArray(parsed.workspaceConfigs) || parsed.clients.some((client) => !client.code || client.code === client.id.slice(0, 2).toUpperCase())) saveOsState(migrated)
+    return migrated
   } catch {
     const seeded = seedOsState()
     saveOsState(seeded)

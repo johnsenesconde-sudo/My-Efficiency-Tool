@@ -1,6 +1,8 @@
 # Real Estate OS implementation progress
 
-Last updated: 21 December 2026.
+Last updated: 22 December 2026.
+
+Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.md`. Notification timing, reminder, and escalation execution was implemented in the sandbox engine. Workspace readiness now lists every missing required onboarding item from persisted configuration. SOP text-file upload, submit-from-Published versioning, and deal-drawer migrate UI were added in the later re-audit. Signed-in UI remains unverified.
 
 ## Implemented and engine-tested
 
@@ -8,27 +10,68 @@ Last updated: 21 December 2026.
 - Authenticated local API at `/api/reva-os/`
 - Collaboration loop, revision loop, escalation clock, blocked-deal rule, and isolation checks in the engine
 - Overview metrics calculated from records
+- Client Workspaces directory with create, open, edit, archive, search, and filter
+- Workspace configuration sections for profile, team and permissions, business rules, workflow, SOPs, templates, approval matrix, notifications, and integrations
+- Draft, Under Review, Approved, Published, and Archived configuration lifecycle in the engine
+- Workspace isolation checks that keep PurchRock configuration from changing Northline configuration when the action `clientId` matches the workspace being edited
+- Existing deals keep `workflowVersion` after publish
+- Incomplete submit and incomplete publish are denied
+- CSM-only publish, VA create/publish denial, and VA approve denial in the engine
+- Client and CSM task assignment to a VA in the selected workspace, including required-field checks, VA-only assignees, duplicate identical-submit rejection, VA notifications, and Northline isolation. Signed-in task UI remains unverified.
+- Workspace selector switching updates `selectedClientId`. An open Client Workspaces dashboard now follows that selected workspace so PurchRock configuration is not left on screen after switching to Northline. Signed-in switch UI remains unverified.
+- VA task submission routes Client-assigned work to the Client reviewer and CSM-assigned work to the CSM reviewer, shows those submissions in Tasks, Approval Center, and Overview, and lets the authorized reviewer approve or request revisions. Existing Submitted for Review records are derived from persisted task and approval records. Signed-in review UI remains unverified.
+- Reviewer revision comments are derived from persisted approval records and shown in the assigned VA task details, Overview revision queue, Approval Center history, and deal drawer. Existing `Revision Required` records remain discoverable without another revision request. Signed-in VA feedback UI remains unverified.
+- VA submission comments are derived from `task.evidence` and `approval.submission` and shown on Overview, Tasks, Approval Center, and the deal drawer for Client, VA, and CSM perspectives. Existing submitted records remain discoverable without another VA submit. Signed-in Overview UI remains unverified.
+- Client Overview and Approval Center show CSM-routed submissions as read-only workspace collaboration, including live `T-dkz03v`. The Client cannot decide those reviews. Signed-in UI remains unverified.
+- Workspace writes are bound to the selected workspace. Crafted `action.clientId` values are rejected. The active permissions matrix is enforced in the sandbox engine. Signed-in Client Workspaces UI remains unverified.
+- The user manually validated the Client–VA–CSM collaboration lifecycle. That is distinct from independently automated browser testing.
+- Deal stage changes enforce the published workflow for the deal's `workflowVersion`, including required fields, documents, tasks, approvals, dependencies, and responsible roles. Pipeline, Overview, and deal details read that same published workflow. Signed-in UI remains unverified.
+- Published workspace notification rules now execute business-hours delivery, reminder intervals, and supported CSM escalations from the simulated clock. Draft rules do not override a published snapshot. Signed-in UI remains unverified.
+- Workspace readiness is calculated from persisted configuration and lists every missing or invalid required item. Submit and publish still enforce server-side validation and now return every remaining error. An optional starter kit can fill empty required records without publishing. Signed-in UI remains unverified.
 
 ## Implemented but unverified in a signed-in browser
 
 - Real Estate OS navigation and module screens
-- Role switcher, notifications, deal drawer, task form, approval actions
+- Role switcher, notifications, deal drawer, task form with VA assignee selector, task review queues, approval actions, VA revision feedback, VA submission comments on Overview
 - Persistence through `.data/reva-os.json`
+- Client Workspaces directory and configuration dashboard
+
+File persistence was verified on 22 December 2026: the store hash survived homepage refresh and a restart of this Vite server. That is not signed-in UI verification.
 
 ## Partially implemented
 
 - Lead, pipeline, underwriting, transaction, document, report, and configuration screens show seeded records and a limited set of actions
+- Pipeline, Overview, and deal details now read the published workflow for each deal. Other modules still do not consume every workspace configuration section.
+- Stage required fields, documents, tasks, and approval flags are stored and enforced on `changeStage` from the deal's published `workflowVersion` snapshot.
 - Automation Center reuses existing consoles; placeholder automations are marked Not Implemented
 - Scenarios E and F depend on the existing labs. Scenario G is not a dedicated runner
+- SOP assistant is a local mock that writes draft proposals only
+- SOP content can be typed or uploaded as local `.txt` / `.md` text and stored as untrusted content.
+- Approval and revision workflows still run in Approval Center. The workspace Approval Matrix stores rules for later use.
+- Notification rules execute from the applicable published configuration. Unsupported escalation text is labeled and not executed. Legacy approval escalations still use `configs.escalationHours` and remain a separate path. There is no production scheduler.
+- `migrateDealWorkflow` exists in the engine. The deal drawer exposes a CSM migrate control. Signed-in migrate UI remains unverified.
+- Permissions matrix is saved and enforced by `src/reva-os/permissions.ts` in the UI and sandbox engine. Draft grants after publish do not authorize extra authority. Role ceilings cannot be exceeded. Signed-in UI remains unverified.
+
+## Isolation and authorization
+
+- Workspace writes are bound to `selectedClientId` and sandbox membership. A crafted `action.clientId` is rejected by `applyAction`, `applyWorkspaceAction`, and `POST /api/reva-os/action`.
+- Perspective checks and the permissions matrix are sandbox demonstration controls. They are not production authorization.
+- `GET /api/reva-os/state` still returns the full local file after sign-in. Production still needs authenticated identity-to-workspace membership and backend-scoped reads.
 
 ## Blocked by external access
 
 - Live n8n Acquisitions and Dead Lead passes
 - Five9 connection and public event relay
+- Signed-in browser UAT, because the available session showed Sign in
 
 ## Not implemented
 
 - Supabase persistence and Row Level Security for Real Estate OS
-- AI Client Configuration Assistant
-- Full CSV lead ingestion inside Real Estate OS
 - Production authorization beyond the existing Efficiency sign-in plus sandbox perspective checks
+- Full CSV lead ingestion inside Real Estate OS
+- Live vendor connections for Five9, Podio, Smarter Contact, Google Drive, or n8n from Client Workspaces
+- Production SOP document storage beyond local untrusted text upload
+- Deadline modification after assignment
+- Document review and correction actions beyond upload
+- Workspace configuration revision or rejection with reviewer comments
+- Explicit task-block action. Seeded blocked tasks and deal blocked reasons can be displayed from existing records.

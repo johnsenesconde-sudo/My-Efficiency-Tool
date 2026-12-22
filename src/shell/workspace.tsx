@@ -1,37 +1,26 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ACTION_STATUSES, SUPPORTED_LABELS } from "@/labels"
 import { TIMEZONES } from "@/lib/time"
+import { AppFrame } from "@/shell/app-frame"
 import { IntegrationCard, metricValue, RecordTable, SyncButton, SyncDrawer } from "@/shell/desk-panels"
 import { DetailDrawer, type DeskDetail } from "@/shell/detail-drawer"
+import {
+  COMMAND_PAGES,
+  EMAIL_PAGES,
+  REVA_PAGES,
+  moduleLabel,
+  type AppModuleId,
+  type CommandPageId,
+  type EmailPageId,
+  type RevaPageId,
+} from "@/shell/navigation"
 import { useDesk } from "@/shell/use-desk"
 import { useSync } from "@/shell/use-sync"
-import { useTheme, type ThemeChoice } from "@/theme"
+import { applyWorkspaceTheme, useTheme, workspaceThemeFor, type ThemeChoice } from "@/theme"
 import { CommandCenter } from "@/command/command-center"
 import { RealEstateOs } from "@/reva-os/reva-os"
 
 const TZ_KEY = "efficiency-timezone"
-
-const VIEWS = [
-  { id: "overview", label: "Overview" },
-  { id: "projects", label: "Automation Projects" },
-  { id: "testing", label: "Testing Lab" },
-  { id: "history", label: "Execution History" },
-  { id: "integrations", label: "Integrations" },
-  { id: "docs", label: "Documentation" },
-  { id: "reva", label: "Real Estate OS" },
-  { id: "email", label: "Email Assistant" },
-  { id: "settings", label: "Settings" },
-] as const
-
-const EMAIL_VIEWS = [
-  { id: "overview", label: "Mail overview" },
-  { id: "actions", label: "Action Items" },
-  { id: "drafts", label: "Drafts" },
-  { id: "review", label: "Needs Review" },
-  { id: "mail", label: "All Emails" },
-] as const
-
-type ViewId = (typeof VIEWS)[number]["id"]
 
 const DEPARTMENTS = [
   "Executive",
@@ -56,97 +45,138 @@ export function Workspace({
   accessToken: string
   onLogout: () => void
 }) {
-  const [view, setView] = useState<ViewId>("overview")
-  const [emailView, setEmailView] = useState<(typeof EMAIL_VIEWS)[number]["id"]>("overview")
+  const [module, setModule] = useState<AppModuleId>("command")
+  const [commandPage, setCommandPage] = useState<CommandPageId>("overview")
+  const [emailView, setEmailView] = useState<EmailPageId>("overview")
+  const [revaPage, setRevaPage] = useState<RevaPageId>("overview")
+  const [revaMeta, setRevaMeta] = useState({
+    unread: 0,
+    clientId: "",
+    clientName: "Sandbox workspace",
+    allowed: REVA_PAGES.map((page) => page.id),
+    health: "Loading sandbox store",
+    clients: [] as { id: string; name: string }[],
+  })
   const [detail, setDetail] = useState<DeskDetail | null>(null)
+  const selectClientRef = useRef<((clientId: string) => void) | null>(null)
   const sync = useSync(accessToken)
   const desk = useDesk()
+  const onRevaMeta = useCallback((meta: { unread: number; clientId: string; clientName: string; allowed: string[]; health: string; clients: { id: string; name: string }[] }) => {
+    setRevaMeta({
+      unread: meta.unread,
+      clientId: meta.clientId,
+      clientName: meta.clientName,
+      allowed: meta.allowed.filter((id): id is RevaPageId => REVA_PAGES.some((page) => page.id === id)),
+      health: meta.health,
+      clients: meta.clients,
+    })
+  }, [])
+  const onBindClientSelect = useCallback((select: (clientId: string) => void) => {
+    selectClientRef.current = select
+  }, [])
+  useEffect(() => {
+    applyWorkspaceTheme(workspaceThemeFor(module, revaMeta.clientId))
+    return () => applyWorkspaceTheme("reva")
+  }, [module, revaMeta.clientId])
   useEffect(() => {
     if (sync.phase === "completed" || sync.phase === "synchronizing") void desk.reload()
   }, [sync.phase, sync.run?.last_event_at, desk.reload])
 
+  const pages =
+    module === "command"
+      ? [...COMMAND_PAGES]
+      : module === "email"
+        ? [...EMAIL_PAGES]
+        : module === "reva"
+          ? REVA_PAGES.filter((page) => revaMeta.allowed.includes(page.id))
+          : []
+  const pageId = module === "command" ? commandPage : module === "email" ? emailView : module === "reva" ? revaPage : "settings"
+  const pageTitle =
+    module === "command"
+      ? COMMAND_PAGES.find((page) => page.id === commandPage)?.label ?? "Overview"
+      : module === "email"
+        ? EMAIL_PAGES.find((page) => page.id === emailView)?.label ?? "Mail overview"
+        : module === "reva"
+          ? REVA_PAGES.find((page) => page.id === revaPage)?.label ?? "Overview"
+          : "Settings"
+  const purchrockWorkspace = module === "reva" && revaMeta.clientId === "purchrock"
+  const contextLabel =
+    module === "reva"
+      ? `${revaMeta.clientName} · Sandbox · Demonstration perspective`
+      : module === "email"
+        ? "Email Assistant · drafts stay unsent"
+        : module === "settings"
+          ? "Account and appearance"
+          : "Command Center · local workspace"
+
   return (
-    <div className="min-h-svh bg-[var(--desk)] text-[var(--ink)]">
-      <div className="sticky top-0 z-20 bg-[var(--desk)] px-3 pt-3 pb-2">
-        <nav
-          aria-label="Sections"
-          className="mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] gap-1 overflow-x-auto rounded-full border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.18)]"
-        >
-          {VIEWS.map((item) => {
-            const active = view === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                className={`motion-spring shrink-0 rounded-full px-3 py-2 text-sm whitespace-nowrap ${
-                  active
-                    ? "bg-[var(--surface-2)] font-medium text-[var(--reva-blue)]"
-                    : "text-[var(--ink-soft)]"
-                }`}
-                onClick={() => {
-                  setView(item.id)
-                  setDetail(null)
-                }}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </nav>
-      </div>
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-4 sm:px-6">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.22em]">EFFICIENCY</p>
-          <p className="mt-1 max-w-[14rem] truncate text-sm text-[var(--ink-soft)] sm:max-w-md">{email}</p>
-        </div>
-        <button
-          type="button"
-          className="motion-spring h-10 shrink-0 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-sm"
-          onClick={onLogout}
-        >
-          Log out
-        </button>
-      </header>
-      <main className={`mx-auto px-4 py-6 sm:px-6 ${view === "reva" ? "max-w-7xl" : "max-w-6xl"}`}>
-        {view === "overview" || view === "projects" || view === "testing" || view === "history" || view === "integrations" || view === "docs" ? (
-          <CommandCenter email={email} accessToken={accessToken} section={view} />
+    <>
+      <AppFrame
+        email={email}
+        module={module}
+        moduleTitle={moduleLabel(module)}
+        pageTitle={pageTitle}
+        pages={pages}
+        pageId={pageId}
+        contextLabel={contextLabel}
+        brandLabel={purchrockWorkspace ? "PR" : "REVA"}
+        brandSub={purchrockWorkspace ? "PurchRock Real Estate OS · Sandbox" : "REVA Efficiency"}
+        notificationCount={module === "reva" ? revaMeta.unread : desk.actions.filter((row) => row.review_required).length || null}
+        workspaces={module === "reva" ? revaMeta.clients : []}
+        selectedWorkspaceId={module === "reva" ? revaMeta.clientId || null : null}
+        onWorkspace={(id) => selectClientRef.current?.(id)}
+        onModule={(id) => {
+          setModule(id)
+          setDetail(null)
+        }}
+        onPage={(id) => {
+          if (module === "command") setCommandPage(id as CommandPageId)
+          if (module === "email") setEmailView(id as EmailPageId)
+          if (module === "reva") setRevaPage(id as RevaPageId)
+        }}
+        onNotifications={() => {
+          if (module === "reva") {
+            setRevaPage("notifications")
+            return
+          }
+          setModule("email")
+          setEmailView("review")
+        }}
+        onSettings={() => setModule("settings")}
+        onLogout={onLogout}
+      >
+        {module === "command" ? (
+          <CommandCenter email={email} accessToken={accessToken} section={commandPage} />
         ) : null}
-        {view === "reva" ? <RealEstateOs accessToken={accessToken} /> : null}
-        {view === "email" ? (
-          <div className="mb-4 flex gap-2 overflow-x-auto">
-            {EMAIL_VIEWS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`shrink-0 rounded-full px-3 py-2 text-sm ${emailView === item.id ? "bg-[var(--surface-2)] text-[var(--reva-blue)]" : "text-[var(--ink-soft)]"}`}
-                onClick={() => setEmailView(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+        {module === "reva" ? (
+          <RealEstateOs
+            accessToken={accessToken}
+            module={revaPage}
+            onModuleChange={setRevaPage}
+            onMeta={onRevaMeta}
+            onBindClientSelect={onBindClientSelect}
+          />
         ) : null}
-        {view === "email" && emailView === "overview" ? <Overview sync={sync} desk={desk} /> : null}
-        {view === "email" && emailView === "actions" ? <ActionItems desk={desk} /> : null}
-        {view === "email" && emailView === "drafts" ? <QueueList
+        {module === "email" && emailView === "overview" ? <Overview sync={sync} desk={desk} /> : null}
+        {module === "email" && emailView === "actions" ? <ActionItems desk={desk} /> : null}
+        {module === "email" && emailView === "drafts" ? <QueueList
           title="Drafts"
           empty="No drafts yet. They will appear here when n8n writes them in. Blocked drafts stay out of Action Items."
           rows={desk.actions.filter((row) => row.draft_exists && row.draft_id)}
           desk={desk}
         /> : null}
-        {view === "email" && emailView === "review" ? <QueueList
+        {module === "email" && emailView === "review" ? <QueueList
           title="Needs Review"
           empty="Nothing is waiting for review. Items labeled Needs Review will appear here when n8n writes them in."
           rows={desk.actions.filter((row) => row.review_required)}
           desk={desk}
         /> : null}
-        {view === "email" && emailView === "mail" ? <MailView desk={desk} /> : null}
-        {view === "settings" ? <Settings email={email} onLogout={onLogout} sync={sync} messageCount={desk.messages.length} /> : null}
-      </main>
+        {module === "email" && emailView === "mail" ? <MailView desk={desk} /> : null}
+        {module === "settings" ? <Settings email={email} onLogout={onLogout} sync={sync} messageCount={desk.messages.length} /> : null}
+      </AppFrame>
       <DetailDrawer item={detail} onClose={() => setDetail(null)} />
       <SyncDrawer sync={sync} />
-    </div>
+    </>
   )
 }
 
@@ -438,9 +468,10 @@ function Settings({
       <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 className="text-sm font-medium">Appearance</h2>
         <p className="mt-1 text-sm text-[var(--ink-soft)]">Dark is the default. Your choice is saved on this browser.</p>
-        <div className="mt-4 flex gap-2" role="group" aria-label="Appearance">
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Appearance">
           <ThemeButton current={theme} value="dark" onPick={setTheme}>Dark</ThemeButton>
           <ThemeButton current={theme} value="light" onPick={setTheme}>Light</ThemeButton>
+          <ThemeButton current={theme} value="system" onPick={setTheme}>System</ThemeButton>
         </div>
       </article>
       <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
@@ -497,11 +528,11 @@ function ThemeButton({
   children,
 }: {
   current: ThemeChoice
-  value: "light" | "dark"
+  value: ThemeChoice
   onPick: (theme: ThemeChoice) => void
   children: string
 }) {
-  const selected = current === value || (value === "dark" && current !== "light")
+  const selected = current === value
   return (
     <button
       type="button"

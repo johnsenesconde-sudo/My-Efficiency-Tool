@@ -9,7 +9,7 @@
       (function () {
         try {
           var theme = localStorage.getItem("efficiency-theme")
-          var dark = theme !== "light"
+          var dark = theme === "light" ? false : theme === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : true
           if (dark) document.documentElement.classList.add("dark")
           document.documentElement.style.colorScheme = dark ? "dark" : "light"
         } catch (e) {}

@@ -1,4 +1,17 @@
 export type Role = "client" | "va" | "csm"
+export type TeamRole =
+  | "client_admin"
+  | "client_user"
+  | "va"
+  | "acquisition_specialist"
+  | "transaction_coordinator"
+  | "csm"
+  | "authorized_approver"
+export type PermissionArea = "records" | "tasks" | "documents" | "configuration" | "reporting" | "approvals" | "sensitive"
+export type ConfigLifecycle = "Draft" | "Under Review" | "Approved" | "Published" | "Archived"
+export type OnboardingStatus = "Not started" | "In progress" | "Ready for review" | "Complete"
+export type IntegrationName = "Five9" | "Podio" | "Smarter Contact" | "Google Drive" | "n8n"
+export type IntegrationState = "mock" | "disconnected" | "authorized_test"
 export type AutomationMode = "mock" | "connected_test"
 export type TaskStatus =
   | "Not Started"
@@ -37,6 +50,11 @@ export type Client = {
   synthetic: true
   timezone: string
   markets: string[]
+  code: string
+  archived: boolean
+  onboardingStatus: OnboardingStatus
+  assignedVaId: string | null
+  assignedCsmId: string | null
 }
 
 export type Person = {
@@ -45,6 +63,7 @@ export type Person = {
   name: string
   role: Role
   title: string
+  teamRole: TeamRole
 }
 
 export type Lead = {
@@ -56,7 +75,7 @@ export type Lead = {
   source: string
   permission: "approved" | "unknown" | "denied"
   qualified: boolean
-  stage: DealStage
+  stage: string
 }
 
 export type Deal = {
@@ -65,13 +84,14 @@ export type Deal = {
   address: string
   seller: string
   source: string
-  stage: DealStage
+  stage: string
   vaId: string
   acquisitionsId: string
   coordinatorId: string
   blocked: boolean
   blockedReason: string | null
   askingPrice: number | null
+  workflowVersion: number
 }
 
 export type Task = {
@@ -85,7 +105,7 @@ export type Task = {
   priority: "Low" | "Medium" | "High" | "Urgent"
   dueAt: string
   status: TaskStatus
-  waitingOn: "Client" | "VA" | "Third Party" | "Automation" | null
+  waitingOn: "Client" | "CSM" | "VA" | "Third Party" | "Automation" | null
   evidence: string | null
   acknowledged: boolean
   createdAt: string
@@ -133,6 +153,10 @@ export type Approval = {
   comments: string[]
 }
 
+export type NotificationKind = "notice" | "reminder" | "escalation"
+export type NotificationDeliveryStatus = "deferred" | "delivered"
+export type NotificationRelatedType = "task" | "approval" | "document" | "deal" | "workspace"
+
 export type Notification = {
   id: string
   clientId: string
@@ -147,6 +171,15 @@ export type Notification = {
   href: string
   dedupeKey: string
   createdAt: string
+  kind?: NotificationKind
+  deliveryStatus?: NotificationDeliveryStatus
+  relatedType?: NotificationRelatedType
+  relatedId?: string
+  relatedDealId?: string | null
+  responsibleUserId?: string
+  nextAction?: string
+  ruleId?: string
+  eventTrigger?: string
 }
 
 export type Activity = {
@@ -181,14 +214,182 @@ export type ClientConfig = {
   clientId: string
   version: number
   status: "Draft" | "Proposed" | "Approved"
-  stages: DealStage[]
+  stages: string[]
   folders: string[]
   escalationHours: { firstReminder: number; secondReminder: number; csm: number; unresolved: number }
   notes: string
 }
 
+export type CompanyProfile = {
+  companyName: string
+  workspaceCode: string
+  operatingMarkets: string[]
+  businessModel: string
+  primaryContact: string
+  assignedCsmId: string | null
+  timezone: string
+  businessHours: { start: string; end: string }
+  operatingDays: string[]
+  holidayCalendar: { date: string; name: string }[]
+}
+
+export type PermissionMatrix = Record<TeamRole, Record<PermissionArea, boolean>>
+
+export type BusinessRules = {
+  leadQualificationCriteria: string[]
+  requiredLeadFields: string[]
+  acceptedMarkets: string[]
+  propertyTypes: string[]
+  sellerMotivationCriteria: string[]
+  followUpRules: string[]
+  contactRestrictions: string[]
+  underwritingParameters: { key: string; value: string }[]
+  rejectionConditions: string[]
+  escalationConditions: string[]
+}
+
+export type WorkflowStageConfig = {
+  id: string
+  name: string
+  order: number
+  responsibleRole: TeamRole
+  requiredFields: string[]
+  requiredTasks: string[]
+  requiredDocuments: string[]
+  taskInstructions: string
+  dependencies: string[]
+  targetCompletionHours: number
+  approvalRequired: boolean
+  completionConditions: string[]
+  escalationConditions: string[]
+  archived: boolean
+}
+
+export type SopRecord = {
+  id: string
+  clientId: string
+  title: string
+  category: string
+  department: string
+  description: string
+  version: number
+  effectiveDate: string
+  owner: string
+  approvalStatus: ConfigLifecycle
+  relatedStageIds: string[]
+  fileName: string
+  mimeType: string
+  fileSize: number
+  content: string
+}
+
+export type SopProposal = {
+  id: string
+  clientId: string
+  sopId: string | null
+  status: "Draft"
+  summary: string
+  suggestedRules: string[]
+  suggestedStages: string[]
+  sourceExcerpt: string
+  createdAt: string
+}
+
+export type DocumentTemplate = {
+  id: string
+  clientId: string
+  name: string
+  type: string
+  market: string
+  stageId: string | null
+  version: number
+  assignedRole: TeamRole
+  requiredApprover: TeamRole
+  effectiveDate: string
+  status: ConfigLifecycle
+  kind: "master" | "transaction"
+  locked: boolean
+  content: string
+}
+
+export type ApprovalRule = {
+  id: string
+  clientId: string
+  approvalType: string
+  requestingRoles: TeamRole[]
+  approvingRoles: TeamRole[]
+  mandatoryDocuments: string[]
+  reviewDeadlineHours: number
+  escalationConditions: string[]
+}
+
+export type NotificationRule = {
+  id: string
+  clientId: string
+  eventTrigger: string
+  recipients: TeamRole[]
+  businessHoursOnly: boolean
+  reminderIntervalHours: number
+  priority: "Low" | "Medium" | "High" | "Urgent"
+  escalationRule: string
+}
+
+export type IntegrationRecord = {
+  id: string
+  clientId: string
+  name: IntegrationName
+  state: IntegrationState
+  notes: string
+}
+
+export type ConfigChange = {
+  id: string
+  at: string
+  actorId: string
+  text: string
+}
+
+export type WorkspaceConfig = {
+  clientId: string
+  version: number
+  status: ConfigLifecycle
+  publishedVersion: number | null
+  profile: CompanyProfile
+  permissions: PermissionMatrix
+  businessRules: BusinessRules
+  workflow: WorkflowStageConfig[]
+  sops: SopRecord[]
+  sopProposals: SopProposal[]
+  templates: DocumentTemplate[]
+  approvalMatrix: ApprovalRule[]
+  notificationRules: NotificationRule[]
+  integrations: IntegrationRecord[]
+  changeHistory: ConfigChange[]
+}
+
+export type ConfigVersionSnapshot = {
+  id: string
+  clientId: string
+  version: number
+  status: ConfigLifecycle
+  createdAt: string
+  createdBy: string
+  summary: string
+  snapshot: WorkspaceConfig
+}
+
+export type WorkspaceSummary = {
+  client: Client
+  assignedVaName: string | null
+  assignedCsmName: string | null
+  configurationCompletion: number
+  activeDealCount: number
+  activeTaskCount: number
+  configStatus: ConfigLifecycle | "Missing"
+}
+
 export type OsState = {
-  version: 1
+  version: 1 | 2
   environment: "sandbox"
   simulatedNow: string
   selectedClientId: string
@@ -206,6 +407,8 @@ export type OsState = {
   activities: Activity[]
   automations: AutomationCard[]
   configs: ClientConfig[]
+  workspaceConfigs: WorkspaceConfig[]
+  configVersions: ConfigVersionSnapshot[]
   reminderLog: { id: string; approvalId: string; kind: string; createdAt: string }[]
 }
 
@@ -222,12 +425,36 @@ export type OsAction =
   | { type: "markRead"; notificationId: string }
   | { type: "markAllRead" }
   | { type: "advanceTime"; hours: number }
+  | { type: "evaluateNotifications" }
   | { type: "resetClock" }
   | { type: "resetSandbox"; confirm: boolean }
   | { type: "uploadDocument"; dealId: string; folder: string; name: string; content: string }
-  | { type: "changeStage"; dealId: string; stage: DealStage }
+  | { type: "changeStage"; dealId: string; stage: string }
   | { type: "reassignTask"; taskId: string; assignedTo: string }
   | { type: "runScenario"; scenario: "A" | "B" | "C" | "D" | "H" }
+  | { type: "createWorkspace"; name: string; code: string; timezone: string; markets: string[] }
+  | { type: "updateWorkspace"; clientId: string; name: string; code: string; timezone: string; markets: string[]; assignedVaId: string | null; assignedCsmId: string | null; onboardingStatus: OnboardingStatus }
+  | { type: "archiveWorkspace"; clientId: string }
+  | { type: "openWorkspace"; clientId: string }
+  | { type: "saveCompanyProfile"; clientId: string; profile: CompanyProfile }
+  | { type: "savePermissions"; clientId: string; permissions: PermissionMatrix }
+  | { type: "saveBusinessRules"; clientId: string; rules: BusinessRules }
+  | { type: "addWorkflowStage"; clientId: string; stage: Omit<WorkflowStageConfig, "id" | "order" | "archived"> }
+  | { type: "updateWorkflowStage"; clientId: string; stage: WorkflowStageConfig }
+  | { type: "reorderWorkflowStages"; clientId: string; stageIds: string[] }
+  | { type: "archiveWorkflowStage"; clientId: string; stageId: string }
+  | { type: "saveSop"; clientId: string; sop: Omit<SopRecord, "id" | "clientId" | "version"> & { id?: string } }
+  | { type: "proposeSopConfig"; clientId: string; sopId: string | null; content: string }
+  | { type: "saveTemplate"; clientId: string; template: Omit<DocumentTemplate, "id" | "clientId" | "version" | "locked"> & { id?: string } }
+  | { type: "saveApprovalRule"; clientId: string; rule: Omit<ApprovalRule, "id" | "clientId"> & { id?: string } }
+  | { type: "saveNotificationRule"; clientId: string; rule: Omit<NotificationRule, "id" | "clientId"> & { id?: string } }
+  | { type: "saveIntegration"; clientId: string; integration: IntegrationRecord }
+  | { type: "applyStarterConfiguration"; clientId: string }
+  | { type: "submitConfigReview"; clientId: string }
+  | { type: "approveConfig"; clientId: string }
+  | { type: "publishConfig"; clientId: string }
+  | { type: "archiveConfig"; clientId: string }
+  | { type: "migrateDealWorkflow"; dealId: string; version: number }
 
 export type ScenarioResult = {
   scenario: string

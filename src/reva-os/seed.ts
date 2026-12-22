@@ -1,27 +1,7 @@
-import type { AutomationCard, ClientConfig, DealStage, OsState } from "./types.ts"
+import type { AutomationCard, Client, ClientConfig, OsState, Person } from "./types.ts"
+import { FOLDERS, NORTHLINE_STAGES, PURCHROCK_STAGES, workspaceConfigFor } from "./workspace-defaults.ts"
 
-export const PURCHROCK_STAGES: DealStage[] = [
-  "New Lead",
-  "Contact Attempted",
-  "Seller Interested",
-  "Qualified",
-  "Under Evaluation",
-  "Offer Preparation",
-  "Offer Submitted",
-  "Under Contract",
-  "Due Diligence",
-  "Title and Escrow",
-  "Closing Scheduled",
-  "Closed",
-]
-
-export const FOLDERS = [
-  "01_Purchase_Contracts",
-  "02_Due_Diligence_&_Inspections",
-  "03_Photos_&_Marketing",
-  "04_Title_&_Closing_Docs",
-  "05_Financials_&_HUD",
-]
+export { FOLDERS, PURCHROCK_STAGES }
 
 const automations: AutomationCard[] = [
   {
@@ -88,13 +68,13 @@ const automations: AutomationCard[] = [
   })),
 ]
 
-function config(clientId: string): ClientConfig {
+function config(clientId: string, stages: readonly string[]): ClientConfig {
   return {
     clientId,
     version: 1,
     status: "Draft",
-    stages: PURCHROCK_STAGES,
-    folders: FOLDERS,
+    stages: [...stages],
+    folders: [...FOLDERS],
     escalationHours: { firstReminder: 2, secondReminder: 4, csm: 8, unresolved: 16 },
     notes: "Demonstration defaults only. These are not confirmed client policies.",
   }
@@ -102,26 +82,28 @@ function config(clientId: string): ClientConfig {
 
 export function seedOsState(): OsState {
   const now = "2026-12-21T14:00:00.000Z"
+  const seedClients: Client[] = [
+    { id: "purchrock", name: "PurchRock Demo", synthetic: true, timezone: "America/New_York", markets: ["Philadelphia", "South Jersey"], code: "PR", archived: false, onboardingStatus: "In progress", assignedVaId: "pr-va-acq", assignedCsmId: "pr-csm" },
+    { id: "northline", name: "Northline Demo", synthetic: true, timezone: "America/Chicago", markets: ["Columbus"], code: "NL", archived: false, onboardingStatus: "Not started", assignedVaId: "nl-va", assignedCsmId: "nl-csm" },
+  ]
+  const seedPeople: Person[] = [
+    { id: "pr-client", clientId: "purchrock", name: "Maya Chen", role: "client", title: "PurchRock owner", teamRole: "client_admin" },
+    { id: "pr-va-acq", clientId: "purchrock", name: "Jordan Hale", role: "va", title: "Acquisitions VA", teamRole: "acquisition_specialist" },
+    { id: "pr-va-tc", clientId: "purchrock", name: "Priya Shah", role: "va", title: "Transaction Coordination VA", teamRole: "transaction_coordinator" },
+    { id: "pr-csm", clientId: "purchrock", name: "Alex Rivera", role: "csm", title: "Client Services Manager", teamRole: "csm" },
+    { id: "nl-client", clientId: "northline", name: "Sam Ortega", role: "client", title: "Northline owner", teamRole: "client_admin" },
+    { id: "nl-va", clientId: "northline", name: "Riley Quinn", role: "va", title: "Northline VA", teamRole: "va" },
+    { id: "nl-csm", clientId: "northline", name: "Alex Rivera", role: "csm", title: "Client Services Manager", teamRole: "csm" },
+  ]
   return {
-    version: 1,
+    version: 2,
     environment: "sandbox",
     simulatedNow: now,
     selectedClientId: "purchrock",
     perspective: "client",
     automationMode: "mock",
-    clients: [
-      { id: "purchrock", name: "PurchRock Demo", synthetic: true, timezone: "America/New_York", markets: ["Philadelphia", "South Jersey"] },
-      { id: "northline", name: "Northline Demo", synthetic: true, timezone: "America/Chicago", markets: ["Columbus"] },
-    ],
-    people: [
-      { id: "pr-client", clientId: "purchrock", name: "Maya Chen", role: "client", title: "PurchRock owner" },
-      { id: "pr-va-acq", clientId: "purchrock", name: "Jordan Hale", role: "va", title: "Acquisitions VA" },
-      { id: "pr-va-tc", clientId: "purchrock", name: "Priya Shah", role: "va", title: "Transaction Coordination VA" },
-      { id: "pr-csm", clientId: "purchrock", name: "Alex Rivera", role: "csm", title: "Client Services Manager" },
-      { id: "nl-client", clientId: "northline", name: "Sam Ortega", role: "client", title: "Northline owner" },
-      { id: "nl-va", clientId: "northline", name: "Riley Quinn", role: "va", title: "Northline VA" },
-      { id: "nl-csm", clientId: "northline", name: "Alex Rivera", role: "csm", title: "Client Services Manager" },
-    ],
+    clients: seedClients,
+    people: seedPeople,
     leads: [
       { id: "L-PR-001", clientId: "purchrock", dealId: "PR-2026-001", address: "18 Fictional Lane, Philadelphia", seller: "Taylor Brooks", source: "Direct mail", permission: "approved", qualified: false, stage: "New Lead" },
       { id: "L-PR-002", clientId: "purchrock", dealId: "PR-2026-002", address: "44 Demo Street, Camden", seller: "Morgan Ellis", source: "PPC", permission: "unknown", qualified: true, stage: "Qualified" },
@@ -132,13 +114,13 @@ export function seedOsState(): OsState {
       { id: "L-NL-001", clientId: "northline", dealId: "NL-2026-001", address: "5 Isolation Way, Columbus", seller: "Chris Nolan", source: "Website", permission: "approved", qualified: false, stage: "New Lead" },
     ],
     deals: [
-      { id: "PR-2026-001", clientId: "purchrock", address: "18 Fictional Lane, Philadelphia", seller: "Taylor Brooks", source: "Direct mail", stage: "New Lead", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 210000 },
-      { id: "PR-2026-002", clientId: "purchrock", address: "44 Demo Street, Camden", seller: "Morgan Ellis", source: "PPC", stage: "Qualified", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 175000 },
-      { id: "PR-2026-003", clientId: "purchrock", address: "123 Sample Street, Philadelphia", seller: "Casey Nguyen", source: "Referral", stage: "Under Evaluation", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 185000 },
-      { id: "PR-2026-004", clientId: "purchrock", address: "9 Test Court, Cherry Hill", seller: "Jamie Patel", source: "Cold call", stage: "Offer Submitted", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 240000 },
-      { id: "PR-2026-005", clientId: "purchrock", address: "70 Placeholder Road, Philadelphia", seller: "Avery Kim", source: "Direct mail", stage: "Under Contract", vaId: "pr-va-tc", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: true, blockedReason: "Inspection report is missing.", askingPrice: 198000 },
-      { id: "PR-2026-006", clientId: "purchrock", address: "2 Closed Example Ave, Philadelphia", seller: "Robin Shaw", source: "Referral", stage: "Closed", vaId: "pr-va-tc", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 160000 },
-      { id: "NL-2026-001", clientId: "northline", address: "5 Isolation Way, Columbus", seller: "Chris Nolan", source: "Website", stage: "New Lead", vaId: "nl-va", acquisitionsId: "nl-va", coordinatorId: "nl-va", blocked: false, blockedReason: null, askingPrice: 150000 },
+      { id: "PR-2026-001", clientId: "purchrock", address: "18 Fictional Lane, Philadelphia", seller: "Taylor Brooks", source: "Direct mail", stage: "New Lead", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 210000, workflowVersion: 1 },
+      { id: "PR-2026-002", clientId: "purchrock", address: "44 Demo Street, Camden", seller: "Morgan Ellis", source: "PPC", stage: "Qualified", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 175000, workflowVersion: 1 },
+      { id: "PR-2026-003", clientId: "purchrock", address: "123 Sample Street, Philadelphia", seller: "Casey Nguyen", source: "Referral", stage: "Under Evaluation", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 185000, workflowVersion: 1 },
+      { id: "PR-2026-004", clientId: "purchrock", address: "9 Test Court, Cherry Hill", seller: "Jamie Patel", source: "Cold call", stage: "Offer Submitted", vaId: "pr-va-acq", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 240000, workflowVersion: 1 },
+      { id: "PR-2026-005", clientId: "purchrock", address: "70 Placeholder Road, Philadelphia", seller: "Avery Kim", source: "Direct mail", stage: "Under Contract", vaId: "pr-va-tc", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: true, blockedReason: "Inspection report is missing.", askingPrice: 198000, workflowVersion: 1 },
+      { id: "PR-2026-006", clientId: "purchrock", address: "2 Closed Example Ave, Philadelphia", seller: "Robin Shaw", source: "Referral", stage: "Closed", vaId: "pr-va-tc", acquisitionsId: "pr-va-acq", coordinatorId: "pr-va-tc", blocked: false, blockedReason: null, askingPrice: 160000, workflowVersion: 1 },
+      { id: "NL-2026-001", clientId: "northline", address: "5 Isolation Way, Columbus", seller: "Chris Nolan", source: "Website", stage: "New Lead", vaId: "nl-va", acquisitionsId: "nl-va", coordinatorId: "nl-va", blocked: false, blockedReason: null, askingPrice: 150000, workflowVersion: 1 },
     ],
     tasks: [
       { id: "T-1001", clientId: "purchrock", dealId: "PR-2026-003", title: "Prepare underwriting packet", description: "Assemble fictional comps and a proposed analysis for client review.", assignedTo: "pr-va-acq", createdBy: "pr-client", priority: "High", dueAt: "2026-12-22T21:00:00.000Z", status: "Assigned", waitingOn: "VA", evidence: null, acknowledged: false, createdAt: now },
@@ -167,7 +149,12 @@ export function seedOsState(): OsState {
       { id: "A-1", clientId: "purchrock", dealId: "PR-2026-005", taskId: "T-1003", actorId: "pr-csm", text: "Deal blocked pending missing inspection report. Synthetic seed event.", createdAt: now },
     ],
     automations,
-    configs: [config("purchrock"), config("northline")],
+    configs: [config("purchrock", PURCHROCK_STAGES), config("northline", NORTHLINE_STAGES)],
+    workspaceConfigs: [
+      workspaceConfigFor(seedClients[0], "purchrock"),
+      workspaceConfigFor(seedClients[1], "northline"),
+    ],
+    configVersions: [],
     reminderLog: [],
   }
 }

@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 21 December 2026.
+Last verified: 22 December 2026, Client Workspaces re-audit.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -9,7 +9,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - App URL: `http://127.0.0.1:1234/`
 - Folder serving port 1234: `C:\Users\Admin\Desktop\AI Project`
 - Git branch: `Sandbox`
-- Working tree: uncommitted local files. Nothing in this work was committed, pushed, or deployed.
+- Working tree: uncommitted Client Workspaces changes plus a Phase 1 UI modernization. Nothing in this work was committed, pushed, or deployed.
 
 ## Implemented
 
@@ -27,6 +27,192 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Email Assistant screens: mail overview, Sync Inbox, Action Items, Drafts, Needs Review, All Emails.
 - Existing sign-in and Email Assistant were preserved.
 - Real Estate OS sandbox section with fictional PurchRock and Northline workspaces, role perspective switching, and a local authenticated store at `.data/reva-os.json`.
+- Client Workspaces configuration center: directory actions, nine configuration sections, draft-to-publish lifecycle, and workspace-scoped sandbox records.
+- Phase 1 UI: design tokens in `src/index.css`, `docs/DESIGN_SYSTEM.md`, floating module dock, contextual sidebar, compact Real Estate OS toolbar, and redesigned Real Estate OS Overview. PurchRock light and dark tokens apply only when Real Estate OS is open and PurchRock is selected. Northline and the other Efficiency modules keep the default REVA identity. Other operational modules were not redesigned. Signed-in screens remain unverified while the browser is on Sign in.
+- Real Estate OS task assignment: Client and CSM can assign a task to a VA in the selected workspace. The task form lists eligible VAs, keeps the linked deal inside the selected workspace, and the engine rejects cross-workspace assignees, missing required fields, and identical duplicate submissions. Engine tests passed. Signed-in task UI was not verified.
+- Real Estate OS workspace switching: header and toolbar selectors call `setClient`. After a switch, Client Workspaces follows the selected workspace instead of keeping the previously opened PurchRock dashboard. Signed-in switch verification is still outstanding.
+- Real Estate OS task review handoff: a VA submission now creates or reuses a linked approval, routes Client-assigned work to the Client reviewer and CSM-assigned work to the CSM reviewer, and shows those submissions in Tasks, Approval Center, and Overview. Existing Submitted for Review records, including `T-v6m5z8`, are derived from persisted task and approval records without rewriting the live store. Engine tests passed. Signed-in review UI was not verified.
+- Real Estate OS collaboration feedback: reviewer revision comments are derived from persisted approval records and shown on the assigned VA task, Overview revision queue, Approval Center history, and deal drawer. Existing records such as `T-7yw69s` become visible without another revision request. Engine tests passed. Signed-in VA feedback UI was not verified.
+- Real Estate OS VA submission comments: Overview, Tasks, Approval Center, and the deal drawer now derive the VA submission comment from `task.evidence` and `approval.submission`. Client and CSM reviewers can see that comment on Overview without another submit. Existing live records such as `T-7yw69s` with evidence `updated evidence` are discoverable without rewriting the store. Engine tests passed. Signed-in Overview UI was not verified in this pass because the available browser session showed Sign in.
+- Real Estate OS CSM-routed collaboration visibility: Client Overview and Approval Center now show CSM-routed submissions such as live `T-dkz03v` as read-only workspace collaboration. The Client still cannot decide those reviews. Signed-in UI was not verified.
+- Real Estate OS workspace isolation and permission enforcement: sandbox actions bind writes to the selected workspace, reject crafted `action.clientId` values, and evaluate the active permissions matrix with role ceilings. Engine tests passed. Signed-in Client Workspaces UI was not verified. These checks are local sandbox controls, not production authorization.
+- Client–VA–CSM task collaboration lifecycle: the user manually validated assignment, submission, revision, approval, feedback, and notifications. That user validation is distinct from independently automated browser testing. Signed-in collaboration UI was not independently exercised in the agent browser.
+- Real Estate OS published workflow enforcement: deal stage changes now use the deal's published `workflowVersion` snapshot. Required fields, documents, tasks, approvals, dependencies, and responsible roles are enforced in the engine. Pipeline, Overview, and deal details show the applicable published stages. Engine tests passed. Signed-in Pipeline and Overview UI was not verified.
+- Real Estate OS notification timing: published workspace rules now execute business-hours delivery, reminder intervals, and supported CSM escalations from the simulated clock. Draft rules do not override a published snapshot. Engine tests passed. Signed-in notification UI was not verified. There is no production scheduler.
+- Real Estate OS workspace readiness: Client Workspaces now calculates required completion from persisted configuration and lists every missing or invalid onboarding item. Submit and publish still enforce server-side validation. An optional starter kit can fill empty required records without publishing. Engine tests passed. Signed-in readiness UI was not verified.
+- Real Estate OS SOP file upload: Client Workspaces can upload a local `.txt` or `.md` SOP. The engine stores a sanitized filename and untrusted text, and rejects empty, oversized, binary, and non-text files. Engine tests passed. Signed-in upload UI was not verified.
+- Real Estate OS published-configuration versioning: Submit for review now requires Draft. A Published configuration cannot return to Under Review at the same version. Saving a change creates the next Draft version. Engine tests passed. Signed-in lifecycle UI was not verified.
+- Real Estate OS deal workflow migration: the deal drawer now exposes a CSM migrate control. The engine records the migration, keeps workspace isolation, and rejects VA, cross-workspace, no-op, and incompatible-stage migrations. Engine tests passed. Signed-in migrate UI was not verified.
+
+## Client Workspaces UAT
+
+Classification on 22 December 2026: **FAIL**. Full report: `docs/CLIENT_WORKSPACES_UAT.md`. ChatGPT handoff: `docs/CHATGPT_HANDOFF.md`.
+
+Engine and in-memory checks confirmed create, edit, archive of a new workspace, seed-archive protection, profile and stage-field storage, template versioning, incomplete-publish denial, CSM-only publish, deal workflow-version retention, and in-app publish notifications.
+
+Later the same day, CW-UAT-06 and CW-UAT-15 were repaired in the sandbox engine and covered by `tests/reva-os-permissions.test.ts`. Overall UAT remains FAIL.
+
+Later the same day, CW-UAT-20 and CW-UAT-50 were repaired in the sandbox engine and covered by `tests/reva-os-workflow.test.ts`. Overall UAT remains FAIL.
+
+Later the same day, CW-UAT-33 and CW-UAT-34 were repaired in the sandbox engine and covered by `tests/reva-os-notifications.test.ts`. Overall UAT remains FAIL.
+
+Failed or missing core requirements:
+
+- Signed-in Client Workspaces UI was not verified.
+- Signed-in Pipeline, Overview, and deal-detail workflow UI was not verified.
+- Signed-in notification timing UI was not verified.
+- `GET /api/reva-os/state` still returns the full local file after sign-in.
+- Lead Management does not consume published business rules.
+
+Later the same day, a Client Workspaces re-audit repaired CW-UAT-17, CW-UAT-27, and CW-UAT-29 in the sandbox. Overall UAT remains FAIL because signed-in UI is blocked and production isolation is not implemented.
+
+## Verified on 22 December 2026
+
+Client Workspaces re-audit, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in Client Workspaces UI was not verified. No credentials were invented.
+- Pre-audit `npm test` passed 149 tests. After SOP upload, submit-from-Published, and migrate UI fixes, `npm test` passed 159 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `7EAF12B9C6503B9A4007ED719C11D68B461632004DBF316AB65A96DFE0EF51AF`. Last write 4:53:40 PM. Length 382568 bytes. `selectedClientId` `cd`. Cedar Demo is Published version 1. PurchRock remains Draft with `publishedVersion` 1. Northline remains Under Review and never published. This pass did not write the live store.
+- Unauthenticated `/api/reva-os/state`, `/action`, and `/isolate` returned 401.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+Workspace readiness and onboarding validation, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in Client Workspaces readiness UI was not verified. No credentials were invented.
+- Diagnosis: `submitConfigReview` returned `errors[0]` only. A newly created workspace starts with empty approval, notification, template, SOP, and business-rule records. Live Cedar Demo currently has two approval rules and is still missing a notification rule and a master template.
+- Readiness is calculated from persisted configuration. Required submit items are company name, workspace code, time zone, operating markets, business hours, operating days, an active workflow stage, a valid approval rule, a valid notification rule, and a named master template.
+- `npm test` passed 149 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `EDCB7A64E7092978FC1E1642AE0A2F3CDF5CFE41F3146AABE5B8030E9B378683`. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+ChatGPT handoff verification, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in UI was not verified. No credentials were invented. The user is doing a manual signed-in notification walkthrough in their own browser; this pass could not observe that session.
+- `npm test` passed 139 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Read-only live store: SHA-256 `EDCB7A64E7092978FC1E1642AE0A2F3CDF5CFE41F3146AABE5B8030E9B378683`. Last write 4:32:38 PM. Length 351394 bytes. `selectedClientId` `cd`. Perspective `csm`. Clock `2026-12-22T00:00:00.000Z`. Clients: PurchRock, Northline, and Cedar Demo. Cedar Demo is Draft, never published, with 2 approval rules, 0 notification rules, and 0 templates. PurchRock remains Draft with `publishedVersion` 1. Northline remains Under Review and never published.
+- This pass did not write the live store. The hash stayed unchanged after tests, lint, build, and unauthenticated probes.
+- The user screenshot of `At least one approval rule is required.` matches source validation for a newly created workspace with an empty approval matrix. Current Cedar Demo records show two approval rules were later saved. The walkthrough is not recorded as completed.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+Notification timing, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in Overview, Notifications, Sandbox clock, task, approval, and deal reminder UI were not verified. No credentials were invented.
+- Root cause: `notifyRule()` used recipients and priority only. `advanceTime` ran only the legacy `configs.escalationHours` approval path. Workspace `businessHoursOnly`, `reminderIntervalHours`, and `escalationRule` were stored and not executed.
+- Published rules now execute through `src/reva-os/notifications.ts`. After-hours `businessHoursOnly` notices are deferred. Reminders and supported CSM escalations run only while the underlying item remains outstanding. Draft rules do not override a published snapshot. Legacy approval escalations still use `configs.escalationHours`.
+- `npm test` passed 139 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `90A1FC8D0A6ECD0D7388471A7D759AA3AB626E54A3A5BCE91A896211F6B9745B`. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+Published workflow enforcement, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in Pipeline, Overview, and deal details were not verified. No credentials were invented.
+- Root cause: `changeStage` used hardcoded blocked-deal and closing checks. Pipeline and Overview read legacy `configs.stages`. `workflowStagesForDeal` could select a non-published snapshot that shared the deal's version number.
+- Live read-only store: PurchRock Draft, version 2, `publishedVersion` 1. Deals `workflowVersion` 1. Northline Under Review, `publishedVersion` null. Northline legacy `configs.stages` still listed the PurchRock stage names.
+- `changeStage` now evaluates the published snapshot for the deal's `workflowVersion`. Draft edits do not apply to existing deals. Unpublished workspaces cannot complete operational transitions.
+- `npm test` passed 120 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `588B61F6FDF6C2F1F0A2C0AD666C09277F6C36F1EEF8CB67046994928989D2EC`. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+CSM-routed collaboration visibility, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in Overview, Tasks, and Approval Center were not verified. No credentials were invented. The user is signed in in their own browser; this pass could not observe that session.
+- Read-only inspection found live task `T-dkz03v` still `Submitted for Review` on PurchRock deal `PR-2026-001`, created by `pr-csm`, assigned to `pr-va-acq`, waiting on CSM, evidence `Synthetic completed work`. Linked approval `AP-tk363x` is `Pending Review` for `pr-csm`. CSM notification `N-qm5y6m` is unread. VA assignment notification `N-qxwbgp` is resolved. There is no Client notification for this task.
+- Root cause: `T-dkz03v` is routed to the CSM reviewer. Client Overview queues, Client Approval Center decide-queue, and Client notifications hid that submission. Client `My Work Today` also omitted it because the due date is 24 December and the sandbox date is 21 December. Tasks and Collaboration still listed the task card. CSM and VA review selectors already returned the task.
+- Client Overview now shows the submission in Outstanding requests, Waiting on CSM, and Attention. Approval Center shows other workspace pending reviews as read-only. Designated-reviewer decide buttons remain CSM-only. Northline isolation is unchanged.
+- An in-memory clone derived Client Overview meta `Submitted for Review · Synthetic completed work` for `T-dkz03v`. Client decide queue stayed empty. CSM and VA decide queues still included `T-dkz03v`.
+- `npm test` passed 108 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- This pass did not write the live store. Hash at the start of the pass was `E29936211915C26EFF223C2DE6358FF0AB0D21B731B82345E77B108DBEA9450B`. During the user's signed-in session the file changed to `588B61F6FDF6C2F1F0A2C0AD666C09277F6C36F1EEF8CB67046994928989D2EC` with perspective `csm` and a new Client-assigned task `T-wjp05c`. After tests, lint, and build the hash remained `588B61F6FDF6C2F1F0A2C0AD666C09277F6C36F1EEF8CB67046994928989D2EC`.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+Workspace isolation and permission enforcement, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200. Unauthenticated `/api/reva-os/state` returned 401.
+- The available agent browser session showed the Sign in page. Signed-in Client Workspaces UI was not verified. No credentials were invented.
+- Root cause of CW-UAT-06: `applyWorkspaceAction` wrote to `action.clientId` and the plugin posted the raw action after the token check. Root cause of CW-UAT-15: `canEditConfiguration` checked Client or CSM perspective only, and the engine did not read the saved matrix.
+- `applyAction`, `applyWorkspaceAction`, and `POST /api/reva-os/action` now reject a mismatched `action.clientId`. Membership is required for the selected workspace. The active matrix is evaluated from current permissions when Published or never published, otherwise from the latest Published snapshot. Live PurchRock is Draft with `publishedVersion` 1; its draft `va.configuration` is true and the latest published snapshot `va.configuration` is false, so the draft grant does not authorize VA configuration.
+- `npm test` passed 103 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `58E29EA1A3E5BF7A72322D2F1CD1BAD59830342C34D1AF56876CC623F1C06563`. This pass did not write the live store. Live `T-7yw69s` remains `Completed`. Live `T-dkz03v` remains `Submitted for Review`.
+- The user manually validated the Client–VA–CSM collaboration lifecycle. That is not independent automated browser testing.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT remains FAIL.
+
+VA submission comment Overview fix, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The available agent browser session showed the Sign in page. Signed-in Overview was not verified. No credentials were invented. The user reported viewing a task on Overview, but this pass could not observe that session.
+- Read-only inspection found live task `T-7yw69s` now `Submitted for Review`, waiting on Client, with evidence `updated evidence`. Linked approval `AP-zkvh9b` is `Pending Review` with submission `updated evidence`. Earlier approval `AP-xrg0wi` still stores reviewer comment `needs more revision`. Live task `T-dkz03v` remains `Submitted for Review` for CSM with evidence `Synthetic completed work`.
+- Overview previously rendered submitted-task cards with status and deal only, and did not read `task.evidence` or `approval.submission`. Clicking an Overview card opened the deal drawer, which also omitted the VA submission comment.
+- An in-memory clone of `.data/reva-os.json` derived Client Overview review meta `PR-2026-001 · Pending Review · updated evidence` for `T-7yw69s`, and CSM Overview review meta `PR-2026-001 · Pending Review · Synthetic completed work` for `T-dkz03v`. Northline perspective did not receive the PurchRock VA comment. The live task status was not changed.
+- `npm test` passed 89 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `9EF68FCF2EB15F9D0C5246FEC8D5657A0F8C183CC1FD9371D69FC624277A132D`. Last write remained 2:46:24 PM. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT was not resumed and remains FAIL.
+
+Collaboration feedback fix, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Unauthenticated `/api/reva-os/state` returned 401.
+- Browser session showed the Sign in page. Signed-in VA revision-feedback UI was not verified. No credentials were invented.
+- Read-only inspection found live task `T-7yw69s` still `Revision Required` on PurchRock, assigned to `pr-va-acq`, with linked approval `AP-xrg0wi` `Revision Requested` and comment `needs more revision`. The comment was already stored on the approval and in VA notifications. The VA task card previously showed only generic revision text and did not read `approval.comments`.
+- An in-memory clone of `.data/reva-os.json` with VA perspective derived `needs more revision` for `T-7yw69s` from `AP-xrg0wi`, including reviewer Maya Chen, timestamp, and next action `Update the evidence and resubmit.` Northline perspective did not receive that feedback. The live task status was not changed.
+- `npm test` passed 79 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `70F5BD2E9B7FA5BA3B777DE326B9002BFCD4E94076A4CA9A5CB202A2FC1D3C1F`. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT was not resumed and remains FAIL.
+
+Task review handoff fix, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Unauthenticated `/api/reva-os/state` returned 401.
+- Browser session showed the Sign in page. Signed-in Client and CSM review UI was not verified. No credentials were invented.
+- Read-only inspection found live task `T-v6m5z8` still `Submitted for Review` on PurchRock deal `PR-2026-001`, assigned to `pr-va-acq`, with linked approval `AP-t62jgk` pending for `pr-client`.
+- In-memory checks on a clone of `.data/reva-os.json` showed Client perspective can see and decide `T-v6m5z8`. CSM perspective does not receive that Client-assigned submission. Northline cannot decide the PurchRock approval. The live task status was not changed.
+- Seed and clone checks confirmed CSM-assigned submissions route to the CSM reviewer, revision requires feedback, resubmission returns to the review queue, and duplicate decisions are rejected.
+- `npm test` passed 66 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `9E0A8A93F7B58455B24EAC2B1209780AA9958CC9D67FDE94FE8FC85BAF76C4CF`. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT was not resumed and remains FAIL.
+
+Workspace switch isolation fix, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Unauthenticated `/api/reva-os/state` returned 401.
+- Browser session showed the Sign in page. Signed-in PurchRock ↔ Northline switching was not verified. No credentials were invented.
+- In-memory `setClient` on seed data and a clone of `.data/reva-os.json` changed `selectedClientId` to Northline and scoped deals, leads, tasks, and workspace configuration to Northline. Switching back restored PurchRock scope.
+- Source inspection found the leak in Client Workspaces: the open dashboard kept a local `openId` and continued to render PurchRock configuration after `selectedClientId` changed to Northline.
+- `npm test` passed 57 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- This pass did not call a sandbox write API. `.data/reva-os.json` was last written at 2:10:16 PM with `selectedClientId` PurchRock and perspective VA. Other local clients were connected to port 1234. The hash after this pass was `9E0A8A93F7B58455B24EAC2B1209780AA9958CC9D67FDE94FE8FC85BAF76C4CF`.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT was not resumed and remains FAIL.
+
+Task assignment fix, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Unauthenticated `/api/reva-os/action` returned 401.
+- Browser session showed the Sign in page. Signed-in Client and CSM assignment UI was not verified. No credentials were invented.
+- In-memory engine checks on seed data and a clone of `.data/reva-os.json` created PurchRock tasks from Client and CSM perspectives, notified the assigned VAs, kept Northline isolated, and rejected a stale PurchRock deal after switching to Northline.
+- `npm test` passed 56 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `58EBB0D1B5E07D0A8F3B5F9138F6F479C5A945A250503E4221E034E9534CC60B`. This pass did not write the live store.
+- No email, SMS, call, inbox scan, or n8n request was sent. Client Workspaces UAT was not resumed and remains FAIL.
+
+Phase 1 UI modernization, later the same day:
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- `npm test` passed 45 tests. `npm run lint` completed with warnings, including existing warnings plus Fast Refresh warnings for the new theme helpers. `npm run build` succeeded, including `tsc -b`.
+- Unauthenticated `/api/reva-os/state`, `/api/reva-os/action`, `/api/dead-lead/status`, and `/api/acquisitions/status` returned 401.
+- Browser session showed the Sign in page in dark and light REVA identity. Signed-in UI was not verified. No credentials were invented.
+- CSS token checks on the unsigned page confirmed default REVA colors, then PurchRock light and dark tokens when `data-workspace="purchrock"` was applied, then restoration of REVA tokens after the attribute was removed. This is a stylesheet check, not a signed-in workspace walkthrough.
+- `.data/reva-os.json` SHA-256 after this UI work was `FDC440B726534564160FE11970278E1670F95CD2B39A0B7E4C218B3CB5BAAA9F`. That hash differs from the earlier UAT hash `517D98FAD2887F84B824BFED063794CFFFB35E09EA3548EED565BA4C3B054129`. This UI pass did not write the store. The live file currently shows version 2, selected client PurchRock, CSM perspective, and Mock mode.
+- This UI pass sent no email, SMS, call, inbox scan, or n8n request.
+
+Earlier Client Workspaces UAT evidence from the same date remains historical for that audit:
+
+- After a safe restart of that same Vite server, homepage again returned HTTP 200.
+- Unauthenticated `/api/reva-os/isolate`, Dead Lead routes, Acquisitions routes, and the Five9 relay returned 401.
+- `.data/reva-os.json` SHA-256 stayed `517D98FAD2887F84B824BFED063794CFFFB35E09EA3548EED565BA4C3B054129` after that audit's refresh, tests, in-memory UAT, and restart.
+- `loadOsState()` read store version 2 and did not rewrite the file.
+- Live store at that audit: PurchRock Under Review, `publishedVersion` 1, onboarding Complete. Northline Draft. Seven deals, all `workflowVersion` 1.
 
 ## Verified on 21 December 2026
 
@@ -42,10 +228,12 @@ This file records current state. It is not a permanent rule file. Permanent rule
 ## Not verified
 
 - Signed-in Command Center screens. The available browser session was on the sign-in page.
-- Signed-in Real Estate OS screens and the browser collaboration demonstration.
+- Signed-in Real Estate OS screens, PurchRock versus Northline theme switching, client/VA/CSM perspective switching, task review and approval, VA revision feedback, VA submission comments on Overview, the browser collaboration demonstration, the Client Workspaces dashboard, signed-in Pipeline or Overview workflow enforcement, and signed-in notification timing UI.
+- Signed-in persistence after browser refresh.
 - A successful live Acquisitions or Dead Lead dashboard run.
 - A successful Acquisitions dashboard analysis. On 21 December 2026, n8n accepted `N8N_ANALYSIS_KEY` only when it was sent as `X-REVA-REACTIVATION-KEY`. The required header name is `X-REVA-ANALYSIS-KEY`.
 - Current live Supabase column names.
+- Live Email Assistant function responses during the 22 December 2026 UAT. Local Vite has no mail-send API. Live `sync-start` was not called.
 
 ## Partial or not implemented
 
@@ -55,6 +243,10 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Workflow-version upload in the project page is not connected.
 - Command Center persistence is not in Supabase.
 - Eight of the ten projects have no imported workflow export.
+- Client Workspaces SOP upload accepts local `.txt` and `.md` text only. It is not a production document store.
+- Client Workspaces integrations are mock labels only.
+- Lead Management does not consume published workspace business rules.
+- `GET /api/reva-os/state` still returns the full local sandbox file after sign-in.
 
 ## Outstanding blockers
 
@@ -64,6 +256,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Five9 is not connected. Administrator access, vendor authentication, subscription type, and real event schemas are unverified.
 - The synthetic event relay is blocked until an approved HTTPS backend is reachable from n8n. The local Edge Function and table SQL are prepared and have not been deployed or applied.
 - Email write-back functions in `supabase/functions` are local code and must not be deployed until live column names are verified.
+- The first n8n workflow must not consume Client Workspaces configuration until remaining publish-state and signed-in verification gaps are resolved or explicitly accepted. Stage-requirement enforcement and sandbox notification timing now exist in the engine. There is still no production scheduler.
 
 ## Environment names present
 
