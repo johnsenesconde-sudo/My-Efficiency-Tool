@@ -38,7 +38,7 @@ export function syncLabel(phase: SyncPhase) {
 
 const ACCEPTED = "n8n accepted the sync. Mail shows up here only after n8n writes it back."
 
-export function useSync(accessToken: string) {
+export function useSync(accessToken: string, enabled = true) {
   const supabase = getSupabase()
   const [phase, setPhase] = useState<SyncPhase>("ready")
   const [detail, setDetail] = useState("Ready to ask n8n for a sync.")
@@ -93,6 +93,15 @@ export function useSync(accessToken: string) {
   }
 
   useEffect(() => {
+    if (!enabled) {
+      setPhase("not_configured")
+      setDetail("This account cannot use Email Assistant.")
+      setHealth("Email Assistant is not authorized for this account.")
+      setRun(null)
+      setEvents([])
+      setHistory([])
+      return
+    }
     const url = import.meta.env.VITE_SUPABASE_URL
     const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
     if (!url || !key || !accessToken) {
@@ -127,7 +136,7 @@ export function useSync(accessToken: string) {
     return () => {
       cancelled = true
     }
-  }, [accessToken])
+  }, [accessToken, enabled])
 
   useEffect(() => {
     if (phase !== "synchronizing" && phase !== "connecting" && phase !== "already_running") return
@@ -138,6 +147,7 @@ export function useSync(accessToken: string) {
   }, [phase])
 
   async function start() {
+    if (!enabled) return
     const url = import.meta.env.VITE_SUPABASE_URL
     const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
     if (!url || !key) {

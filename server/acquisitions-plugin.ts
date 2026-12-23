@@ -4,6 +4,8 @@ import type { Plugin } from "vite"
 import { SAMPLE_TRANSCRIPT, SYNTHETIC_EVENTS, classifyOptOut, classifySample, validId, validateAnalysisReport, validateTranscriptRequest } from "../src/command/acquisitions-core.ts"
 import { callIdFromPayload, domainIdFromPayload, validateFive9Envelope } from "../supabase/functions/_shared/five9-event-contract.ts"
 import { listFive9Events, persistFive9Event } from "./five9-events.ts"
+import { accessTokenRecoverySession } from "./auth.ts"
+import { requireProduct } from "./product-access.ts"
 
 const TRANSCRIPT_URL = "https://n8n-sen.revaglobal.ai/webhook/five9/acquisitions/v2/transcript-ready"
 const EVENT_URL = "https://n8n-sen.revaglobal.ai/webhook/five9/acquisitions/v2/test-event"
@@ -48,7 +50,8 @@ async function requireUser(req: IncomingMessage, env: EnvMap) {
   })
   if (!response.ok) return null
   const user = (await response.json()) as { id?: string }
-  return user.id ?? null
+  if (!user.id) return null
+  return { id: user.id, recoverySession: accessTokenRecoverySession(header.slice("Bearer ".length).trim()) }
 }
 
 function relayAuthorized(req: IncomingMessage, env: EnvMap) {
@@ -107,9 +110,15 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
   }
 
   if (!url.startsWith("/api/acquisitions/")) return false
-  const userId = await requireUser(req, env)
-  if (!userId) {
+  const user = await requireUser(req, env)
+  if (!user) {
     json(res, 401, { ok: false, error: "Sign in is required." })
+    return true
+  }
+  const userId = user.id
+  const product = requireProduct(userId, "command_center", user.recoverySession)
+  if (!product.ok) {
+    json(res, product.status, { ok: false, error: product.error })
     return true
   }
 

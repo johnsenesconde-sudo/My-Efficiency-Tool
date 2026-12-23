@@ -1,5 +1,77 @@
 # Changelog
 
+## 23 December 2026
+
+### Password recovery security hardening
+
+- Confirmed that `POST /api/accounts/local-recovery-password` could change designated test-account passwords from a typed email without authentication.
+- That endpoint now denies password changes. Localhost and a typed email are not authorization.
+- Recovery simulation is labeled as simulation. It does not send email and does not change Auth passwords.
+- Designated test-account password resets remain in Super Admin Test Accounts and still require recent authentication and confirmation.
+- Recovery sessions cannot read private account or Real Estate OS data.
+- `npm test` passed 235 tests. Lint completed with existing warnings. Build succeeded. No recovery email was sent. Super Admin and current test-account passwords were not changed.
+
+### Local recovery test without sending mail
+
+- Forgot password now includes **Start local recovery test** on the local Efficiency address.
+- That path opens a local test inbox and Reset password screens. It does not send email.
+- After owner approval, local recovery can apply a new password to the three designated test accounts only. Super Admin cannot be changed.
+- `npm test` passed 232 tests. The agent did not submit a live designated-account password change.
+
+### Forgot Password and account recovery
+
+- Added Supabase Auth self-service recovery: Forgot password, generic inbox confirmation, Reset password, expired or invalid link, and success screens.
+- Recovery uses `resetPasswordForEmail`, recovery-session handling, and `updateUser`. Trusted redirects are limited to the local Efficiency origins. A recovery session cannot open the private workspace.
+- My Profile Change password remains a separate signed-in flow and now requires the current password plus the shared password fields.
+- Safe recovery audit events record request, denial, completion, and authenticated password change without storing passwords or tokens.
+- `npm test` passed 230 tests. Lint completed with existing warnings. Build succeeded. Mocked tests did not send mail. Signed-in recovery and real email delivery were not verified.
+
+### Role-based navigation and module access
+
+- Added a deny-by-default navigation registry for Super Admin, CSM, Client Administrator, Client Team Member, and VA.
+- Grouped authorized pages into Operations, Collaboration, Management, and Administration, with role-specific labels such as Company Profile, Assigned Client Workspaces, and AI Tools.
+- Enforced the same restrictions for hash navigation, Real Estate OS projection, notification links, sandbox controls, and integration writes.
+- Client Team Members now evaluate the narrower `client_user` workspace permissions instead of Client Admin grants.
+- `npm test` passed 221 tests. Lint completed with existing warnings. Build succeeded. Signed-in role menus were not independently verified in the agent browser.
+
+
+### Local account, authentication, and access management
+
+- Added a local account directory, synthetic account fixtures, Account Administration in Settings, and authenticated `/api/accounts/` routes.
+- Account-mode Real Estate OS reads and writes are filtered by authenticated membership. Perspective switching is disabled in account mode.
+- Demonstration mode remains labeled and available until Super Admin bootstrap is complete.
+- Proposed account SQL and RLS were written for review only and were not applied.
+- Pre-change `npm test` passed 159 tests. After this work, `npm test` passed 178 tests. Lint completed with existing warnings. Build succeeded.
+- Email Assistant mailbox and sync requests now stay off unless the signed-in account has `email_assistant`.
+- Live Supabase Auth was not changed. No invitations or recovery emails were sent. Signed-in UI was not verified.
+
+### Account linking and Super Admin setup UI
+
+- The Bind user id error was empty-field validation. The button sent a blank id.
+- Account linking now uses the current verified session, confirmation, and Linked / Not linked status.
+- First Super Admin setup is a guided Settings flow. Bootstrap was not activated.
+- Account Administration was redesigned as a full-width console.
+
+### Account Ecosystem Phase 2
+
+- Super Admin is the only account-mode role that can change platform security settings or the workspace permissions matrix.
+- Client Administrators and CSMs can request team members. Review does not grant access.
+- Test Account Center uses a mocked Auth provider until a separate sandbox project and privileged credential are approved.
+- Temporary passwords are shown once and are not stored.
+- My Profile can edit non-security details and change a password through Supabase Auth.
+- `npm test` passed 201 tests. Live Auth users were not created.
+- Mock test-login setup no longer presents a temporary password as a working Sign in credential. The mock Synthetic CSM link was removed.
+- After that honesty repair, `npm test` passed 202 tests.
+
+### Designated test accounts
+
+- The owner approved the live Supabase project for the three designated test accounts only.
+- The local directory now names CSM Test Account, VA Test Account, and Client Test Account.
+- Live Auth users were not created. The server-only service-role key is still missing.
+- `npm test` passed 212 tests.
+- The three designated Auth users were later created on the approved live project and linked by Auth user id. Super Admin was not changed. Passwords were not stored. Signed-in test logins were not verified.
+
+
 ## 22 December 2026
 
 ### Client Workspaces re-audit, SOP upload, publish versioning, and deal migration

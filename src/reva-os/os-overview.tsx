@@ -9,7 +9,7 @@ function clientRows<T extends { clientId: string }>(rows: T[], clientId: string)
   return rows.filter((row) => row.clientId === clientId)
 }
 
-export function OsOverview({ state, onOpen }: { state: OsState; onOpen: (id: string) => void }) {
+export function OsOverview({ state, onOpen, platformRole = null }: { state: OsState; onOpen: (id: string) => void; platformRole?: string | null }) {
   const figures = metrics(state)
   const clientId = state.selectedClientId
   const actor = state.people.find((person) => person.clientId === clientId && person.role === state.perspective)
@@ -42,7 +42,15 @@ export function OsOverview({ state, onOpen }: { state: OsState; onOpen: (id: str
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--ink-soft)]">
-          Figures come from the selected sandbox workspace and the current demonstration perspective. A visible screen is not evidence that a workflow, integration, or permission rule is operational.
+          {platformRole === "super_admin"
+            ? "Platform-wide management uses the selected workspace figures below. Account Administration remains in Settings."
+            : platformRole === "csm"
+              ? "Assigned client operations and VA performance for the selected authorized workspace."
+              : platformRole === "va"
+                ? "Assigned workload and next actions for this VA account."
+                : platformRole === "client_admin" || platformRole === "client_team_member"
+                  ? "Business outcomes and pending decisions for your company workspace."
+                  : "Figures come from the selected sandbox workspace and the current demonstration perspective. A visible screen is not evidence that a workflow, integration, or permission rule is operational."}
         </p>
       </div>
 
@@ -67,6 +75,7 @@ export function OsOverview({ state, onOpen }: { state: OsState; onOpen: (id: str
             ["Open assigned work", assigned.length, assigned.length > 0 ? "warn" : "ok"],
           ]}
         />
+        {platformRole === "client_admin" || platformRole === "client_team_member" || platformRole === "va" ? null : (
         <KpiGroup
           title="Automation"
           items={[
@@ -75,6 +84,7 @@ export function OsOverview({ state, onOpen }: { state: OsState; onOpen: (id: str
           ]}
           note="Implemented local consoles are not live-verified production automations."
         />
+        )}
       </div>
 
       {state.perspective === "va" ? (

@@ -2,6 +2,8 @@ import { seedOsState } from "./seed.ts"
 import type { Activity, Approval, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
 import { canViewTaskCollaboration } from "./collaboration.ts"
 import { hasPermission, mismatchedWorkspaceAction, workspaceMember } from "./permissions.ts"
+import { navigationContextFromAccess, visibleRevaPages } from "../accounts/navigation.ts"
+import { roleProductCeiling } from "../accounts/roles.ts"
 import { evaluateWorkspaceNotifications } from "./notifications.ts"
 import { applyWorkspaceAction, publishedWorkspaceConfig } from "./workspace-config.ts"
 import { evaluateStageTransition, type StageTransitionEvaluation } from "./workflow.ts"
@@ -760,16 +762,16 @@ function runScenario(start: OsState, scenario: "A" | "B" | "C" | "D" | "H"): { s
 }
 
 export function visibleNav(role: Role) {
-  const all = ["overview", "workspaces", "leads", "acquisitions", "pipeline", "underwriting", "transactions", "tasks", "approvals", "documents", "notifications", "automations", "reports", "configuration", "sandbox"]
-  if (role === "client") return all.filter((id) => id !== "sandbox")
-  if (role === "va") return all.filter((id) => !["reports", "configuration", "sandbox"].includes(id))
-  return all
+  return visibleNavFor({ ...seedOsState(), perspective: role, selectedClientId: "purchrock" })
 }
 
 export function visibleNavFor(state: OsState) {
-  return visibleNav(state.perspective).filter((id) => {
-    if (id === "reports" && !hasPermission(state, "reporting")) return false
-    if (id === "configuration" && !hasPermission(state, "configuration")) return false
-    return true
-  })
+  const platformRole = state.accessPlatformRole
+    ?? (state.perspective === "va" ? "va" : state.perspective === "csm" ? "csm" : "client_admin")
+  return visibleRevaPages(navigationContextFromAccess({
+    demonstration: !state.accessPlatformRole,
+    platformRole: state.accessPlatformRole ?? null,
+    products: roleProductCeiling(platformRole),
+    osPerspective: state.perspective,
+  }, state)).map((page) => page.id)
 }

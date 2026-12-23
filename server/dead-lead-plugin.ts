@@ -15,6 +15,8 @@ import {
   type ColumnMapping,
   type RawRow,
 } from "../src/command/dead-lead-core.ts"
+import { accessTokenRecoverySession } from "./auth.ts"
+import { requireProduct } from "./product-access.ts"
 import { readXlsx } from "./xlsx-read.ts"
 
 const APPROVED_WEBHOOKS = {
@@ -63,7 +65,8 @@ async function requireUser(req: IncomingMessage, env: EnvMap) {
   })
   if (!response.ok) return null
   const user = (await response.json()) as { id?: string }
-  return user.id ?? null
+  if (!user.id) return null
+  return { id: user.id, recoverySession: accessTokenRecoverySession(header.slice("Bearer ".length).trim()) }
 }
 
 function webhookUrl(env: EnvMap) {
@@ -108,9 +111,15 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
     return true
   }
 
-  const userId = await requireUser(req, env)
-  if (!userId) {
+  const user = await requireUser(req, env)
+  if (!user) {
     json(res, 401, { ok: false, error: "Sign in is required." })
+    return true
+  }
+  const userId = user.id
+  const product = requireProduct(userId, "command_center", user.recoverySession)
+  if (!product.ok) {
+    json(res, product.status, { ok: false, error: product.error })
     return true
   }
 

@@ -44,7 +44,7 @@ function missingTable(message: string) {
   return /relation|schema cache|does not exist|Could not find/i.test(message)
 }
 
-export function useDesk() {
+export function useDesk(enabled = true) {
   const supabase = getSupabase()
   const [messages, setMessages] = useState<MailRow[]>([])
   const [actions, setActions] = useState<ActionRow[]>([])
@@ -53,6 +53,14 @@ export function useDesk() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
+    if (!enabled) {
+      setMessages([])
+      setActions([])
+      setStatuses({})
+      setSchemaReady(null)
+      setLoadError(null)
+      return
+    }
     if (!supabase) return
     const [mail, queue, tasks] = await Promise.all([
       supabase.from("messages").select("*").order("received_at", { ascending: false }).limit(500),
@@ -81,14 +89,14 @@ export function useDesk() {
       next[`${row.mailbox_id}:${row.gmail_thread_id}`] = String(row.status)
     }
     setStatuses(next)
-  }, [supabase])
+  }, [enabled, supabase])
 
   useEffect(() => {
     void reload()
   }, [reload])
 
   async function setStatus(row: ActionRow, status: string) {
-    if (!supabase) return
+    if (!enabled || !supabase) return
     const { error } = await supabase.from("task_states").upsert(
       { mailbox_id: row.mailbox_id, gmail_thread_id: row.gmail_thread_id, status },
       { onConflict: "mailbox_id,gmail_thread_id" },

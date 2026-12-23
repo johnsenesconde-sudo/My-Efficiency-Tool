@@ -13,6 +13,7 @@ Permanent instructions for work in this project. Current progress, blockers, arc
 7. `docs/REAL_ESTATE_OS_ARCHITECTURE.md` and `docs/IMPLEMENTATION_PROGRESS.md` before changing Real Estate OS.
 8. `docs/CLIENT_WORKSPACES_UAT.md` before claiming Client Workspaces works.
 9. `docs/CHATGPT_HANDOFF.md` when handing the project to another assistant.
+10. `docs/ACCOUNT_ARCHITECTURE.md`, `docs/ACCOUNT_PERMISSIONS.md`, and `docs/ACCOUNT_BOOTSTRAP.md` before changing accounts, authentication, or authorization.
 
 If a document conflicts with the current source code or a verified test, the source code and verified test win. Update the document after the discrepancy is confirmed.
 
@@ -102,7 +103,30 @@ A rewritten prompt does not grant new authorization.
 - SOP uploads in Client Workspaces must accept only local plain-text or Markdown files, store the sanitized filename and untrusted content, and never execute uploaded contents. Do not treat a textarea with a hardcoded filename as file upload.
 - A Published workspace configuration cannot be submitted for review until a saved change creates a new Draft version. Submit must require Draft. Do not allow Published to return to Under Review at the same version.
 - Existing deals keep `workflowVersion` until a CSM runs `migrateDealWorkflow`. The deal drawer must expose that CSM action. Migration must stay inside the selected workspace and must reject a target published version that does not contain the deal's current stage.
-- As of 22 December 2026, Client Workspaces UAT remains FAIL. CW-UAT-06, CW-UAT-15, CW-UAT-17, CW-UAT-20, CW-UAT-27, CW-UAT-29, CW-UAT-33, CW-UAT-34, and CW-UAT-50 were repaired or implemented in the sandbox engine and covered by automated tests. Signed-in Client Workspaces UI remains unverified. `GET /api/reva-os/state` still returns the full local file after sign-in.
+- As of 22 December 2026, Client Workspaces UAT remains FAIL. CW-UAT-06, CW-UAT-15, CW-UAT-17, CW-UAT-20, CW-UAT-27, CW-UAT-29, CW-UAT-33, CW-UAT-34, and CW-UAT-50 were repaired or implemented in the sandbox engine and covered by automated tests. Signed-in Client Workspaces UI remains unverified.
+- Account records live in `.data/reva-accounts.json`. Identity is the authenticated user id, not email. Do not treat any email address as automatically entitled to Super Admin access.
+- Demonstration mode remains available only while Super Admin bootstrap is incomplete. It is labeled demonstration and is not production authorization.
+- In account mode, resolve roles and workspace memberships from trusted backend records. Disable perspective switching. Filter Real Estate OS reads and writes to authorized workspaces. Deny suspended and invitation-pending accounts immediately.
+- Do not run `supabase/migrations/20261223160000_account_access.sql` until it is approved. Do not send invitations or password-recovery emails during testing.
+- Super Admin bootstrap is complete in the local account directory. Do not undo that setup or reset either sandbox store unless the owner asks.
+- The owner approved the existing live Supabase project for these three designated test accounts only: `sim-csm`, `sim-va-pr`, and `sim-client-pr`. Those three Auth users were created and linked. Do not create any other live Auth users. Do not modify the Super Admin account.
+- Account linking must use a server-verified Auth user id. Do not accept an email address or an arbitrary typed id as proof of identity.
+- Only a Super Admin can change platform security settings. Workspace configuration cannot grant authority above the platform role ceiling.
+
+## Administrative interface standard
+
+Account Administration and other administrative screens must make interactive controls obvious to a beginner:
+
+- Use a full-width console with a page header, status, search, and a structured directory.
+- Make account rows look and behave like buttons, with hover, selected, and keyboard-focus states.
+- Use human-readable role, status, and permission labels.
+- Show Linked and Not linked authentication status.
+- Put validation errors beside the relevant field.
+- Disable submission when required information is missing.
+- Require confirmation before linking an identity, suspending an account, or completing bootstrap.
+- Keep primary, security, destructive, and recovery actions visually distinct.
+- Do not rely on placeholder-only forms or tiny low-contrast buttons.
+- Do not mark live account provisioning, applied RLS, or signed-in account UI as verified unless those checks were actually performed.
 - Do not mark signed-in Client Workspaces UI as verified unless a signed-in session was actually exercised.
 
 ## Collaboration and Feedback Standard

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --test tests/integration.test.ts tests/dead-lead.test.ts tests/acquisitions.test.ts tests/reva-os.test.ts tests/reva-os-workspaces.test.ts tests/reva-os-tasks.test.ts tests/reva-os-review.test.ts tests/reva-os-feedback.test.ts tests/reva-os-permissions.test.ts tests/reva-os-workflow.test.ts tests/reva-os-notifications.test.ts tests/reva-os-readiness.test.ts tests/reva-os-uat.test.ts",
+    "test": "node --experimental-strip-types --test tests/integration.test.ts tests/dead-lead.test.ts tests/acquisitions.test.ts tests/accounts.test.ts tests/accounts-phase2.test.ts tests/accounts-test-logins.test.ts tests/navigation.test.ts tests/recovery.test.ts tests/reva-os.test.ts tests/reva-os-workspaces.test.ts tests/reva-os-tasks.test.ts tests/reva-os-review.test.ts tests/reva-os-feedback.test.ts tests/reva-os-permissions.test.ts tests/reva-os-workflow.test.ts tests/reva-os-notifications.test.ts tests/reva-os-readiness.test.ts tests/reva-os-uat.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

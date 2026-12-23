@@ -28,7 +28,9 @@ export function loadOsState(): OsState {
 export function saveOsState(state: OsState) {
   ensureDir()
   const temp = `${FILE}.tmp`
-  fs.writeFileSync(temp, JSON.stringify(state, null, 2))
+  const persisted = { ...state }
+  delete persisted.accessPlatformRole
+  fs.writeFileSync(temp, JSON.stringify(persisted, null, 2))
   fs.renameSync(temp, FILE)
 }
 

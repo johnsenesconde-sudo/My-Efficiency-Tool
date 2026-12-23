@@ -1,7 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react"
 import {
   Bell,
+  Briefcase,
   Building2,
+  ClipboardList,
+  FileText,
+  FolderKanban,
+  Handshake,
   LayoutDashboard,
   Mail,
   Menu,
@@ -9,8 +14,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Shield,
   Sun,
   UserRound,
+  Users,
+  Workflow,
+  Wrench,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -34,7 +43,29 @@ const MODULE_ICONS = {
   settings: Settings,
 } as const
 
-export type FramePage = { id: string; label: string }
+const PAGE_ICONS: Record<string, typeof LayoutDashboard> = {
+  overview: LayoutDashboard,
+  workspaces: Building2,
+  leads: Users,
+  acquisitions: Handshake,
+  pipeline: FolderKanban,
+  underwriting: ClipboardList,
+  transactions: Workflow,
+  tasks: Briefcase,
+  submissions: ClipboardList,
+  approvals: Shield,
+  documents: FileText,
+  notifications: Bell,
+  automations: Wrench,
+  reports: FolderKanban,
+  performance: ClipboardList,
+  configuration: Settings,
+  sandbox: Wrench,
+  profile: UserRound,
+  preferences: Settings,
+}
+
+export type FramePage = { id: string; label: string; group?: string }
 export type FrameWorkspace = { id: string; name: string }
 
 export function AppFrame({
@@ -56,6 +87,7 @@ export function AppFrame({
   onNotifications,
   onSettings,
   onLogout,
+  allowedModules,
   children,
 }: {
   email: string
@@ -76,6 +108,7 @@ export function AppFrame({
   onNotifications: () => void
   onSettings: () => void
   onLogout: () => void
+  allowedModules?: AppModuleId[]
   children: ReactNode
 }) {
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -103,7 +136,7 @@ export function AppFrame({
           className="reva-nav-surface sticky top-3 hidden h-[calc(100svh-1.5rem)] w-16 shrink-0 flex-col items-center gap-2 rounded-2xl px-2 py-3 md:flex"
         >
           <p className="mb-1 text-[10px] font-semibold tracking-[0.18em] text-[var(--reva-blue)]">{brandLabel}</p>
-          {APP_MODULES.map((item) => {
+          {APP_MODULES.filter((item) => !allowedModules || allowedModules.includes(item.id)).map((item) => {
             const Icon = MODULE_ICONS[item.id]
             const active = module === item.id
             return (
@@ -143,24 +176,31 @@ export function AppFrame({
               </button>
             </div>
             <nav aria-label={`${moduleTitle} pages`} className="grid gap-1 overflow-y-auto overflow-x-hidden px-2 pb-4">
-              {pages.map((page) => {
-                const active = page.id === pageId
-                return (
-                  <button
-                    key={page.id}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    title={page.label}
-                    aria-label={page.label}
-                    className={`reva-focus motion-spring rounded-lg px-2 py-2 text-left text-sm ${
-                      collapsed ? "truncate text-center text-xs" : ""
-                    } ${active ? "bg-[var(--surface-2)] font-medium text-[var(--reva-blue)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"}`}
-                    onClick={() => onPage(page.id)}
-                  >
-                    {collapsed ? page.label.slice(0, 2) : page.label}
-                  </button>
-                )
-              })}
+              {groupedPages(pages).map((group) => (
+                <div key={group.label || "pages"} className="grid gap-1">
+                  {!collapsed && group.label ? <p className="px-2 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-soft)]">{group.label}</p> : null}
+                  {group.items.map((page) => {
+                    const active = page.id === pageId
+                    const Icon = PAGE_ICONS[page.id]
+                    return (
+                      <button
+                        key={page.id}
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        title={page.label}
+                        aria-label={page.label}
+                        className={`reva-focus motion-spring flex items-center gap-2 rounded-lg px-2 py-2 text-left text-sm ${
+                          collapsed ? "justify-center" : ""
+                        } ${active ? "bg-[var(--surface-2)] font-medium text-[var(--reva-blue)]" : "text-[var(--ink-soft)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"}`}
+                        onClick={() => onPage(page.id)}
+                      >
+                        {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
+                        {collapsed ? null : page.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
             </nav>
           </aside>
         ) : null}
@@ -258,7 +298,7 @@ export function AppFrame({
         aria-label="Modules"
         className="reva-nav-surface fixed inset-x-3 bottom-3 z-20 grid grid-cols-4 gap-1 rounded-2xl px-2 py-2 md:hidden"
       >
-        {APP_MODULES.map((item) => {
+        {APP_MODULES.filter((item) => !allowedModules || allowedModules.includes(item.id)).map((item) => {
           const Icon = MODULE_ICONS[item.id]
           const active = module === item.id
           return (
@@ -299,30 +339,48 @@ export function AppFrame({
           ) : null}
           <p className="px-4 pb-2 text-xs text-[var(--ink-soft)]">{brandSub}</p>
           <nav aria-label={`${moduleTitle} pages`} className="grid gap-1 overflow-x-hidden px-2">
-            {(pages.length ? pages : [{ id: module, label: moduleTitle }]).map((page) => {
-              const active = page.id === pageId
-              return (
-                <button
-                  key={page.id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  className={`reva-focus rounded-lg px-3 py-2 text-left text-sm ${
-                    active ? "bg-[var(--surface-2)] font-medium text-[var(--reva-blue)]" : "text-[var(--ink-soft)]"
-                  }`}
-                  onClick={() => {
-                    onPage(page.id)
-                    setSheetOpen(false)
-                  }}
-                >
-                  {page.label}
-                </button>
-              )
-            })}
+            {groupedPages(pages.length ? pages : [{ id: module, label: moduleTitle }]).map((group) => (
+              <div key={group.label || "pages"} className="grid gap-1">
+                {group.label ? <p className="px-3 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-soft)]">{group.label}</p> : null}
+                {group.items.map((page) => {
+                  const active = page.id === pageId
+                  const Icon = PAGE_ICONS[page.id]
+                  return (
+                    <button
+                      key={page.id}
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      className={`reva-focus flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${
+                        active ? "bg-[var(--surface-2)] font-medium text-[var(--reva-blue)]" : "text-[var(--ink-soft)]"
+                      }`}
+                      onClick={() => {
+                        onPage(page.id)
+                        setSheetOpen(false)
+                      }}
+                    >
+                      {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
+                      {page.label}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </nav>
         </SheetContent>
       </Sheet>
     </div>
   )
+}
+
+function groupedPages(pages: FramePage[]) {
+  const groups: { label: string; items: FramePage[] }[] = []
+  for (const page of pages) {
+    const label = page.group ?? ""
+    const current = groups[groups.length - 1]
+    if (!current || current.label !== label) groups.push({ label, items: [page] })
+    else current.items.push(page)
+  }
+  return groups
 }
 
 function readCollapsed() {

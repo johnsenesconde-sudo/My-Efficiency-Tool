@@ -37,10 +37,17 @@ export function permissionGranted(matrix: PermissionMatrix | null, teamRole: str
   return matrix[teamRole]?.[area] === true
 }
 
+export function actingTeamRole(state: OsState, clientId = state.selectedClientId) {
+  if (state.accessPlatformRole === "client_team_member") return "client_user" as const
+  return workspaceMember(state, clientId)?.teamRole ?? null
+}
+
 export function hasPermission(state: OsState, area: PermissionArea, clientId = state.selectedClientId) {
   const actor = workspaceMember(state, clientId)
   if (!actor || actor.clientId !== state.selectedClientId) return false
-  return permissionGranted(activePermissionMatrix(state, clientId), actor.teamRole, area)
+  const teamRole = actingTeamRole(state, clientId)
+  if (!teamRole) return false
+  return permissionGranted(activePermissionMatrix(state, clientId), teamRole, area)
 }
 
 export function permissionDeniedReason(state: OsState, area: PermissionArea, clientId = state.selectedClientId) {

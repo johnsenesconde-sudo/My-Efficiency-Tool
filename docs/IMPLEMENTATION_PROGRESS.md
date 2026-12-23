@@ -1,6 +1,6 @@
 # Real Estate OS implementation progress
 
-Last updated: 22 December 2026.
+Last updated: 23 December 2026. Local account administration and account-mode workspace filtering were added. Signed-in UI remains unverified.
 
 Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.md`. Notification timing, reminder, and escalation execution was implemented in the sandbox engine. Workspace readiness now lists every missing required onboarding item from persisted configuration. SOP text-file upload, submit-from-Published versioning, and deal-drawer migrate UI were added in the later re-audit. Signed-in UI remains unverified.
 
@@ -56,7 +56,7 @@ File persistence was verified on 22 December 2026: the store hash survived homep
 
 - Workspace writes are bound to `selectedClientId` and sandbox membership. A crafted `action.clientId` is rejected by `applyAction`, `applyWorkspaceAction`, and `POST /api/reva-os/action`.
 - Perspective checks and the permissions matrix are sandbox demonstration controls. They are not production authorization.
-- `GET /api/reva-os/state` still returns the full local file after sign-in. Production still needs authenticated identity-to-workspace membership and backend-scoped reads.
+- Account mode filters `GET /api/reva-os/state` to authorized workspaces. Demonstration mode still returns sandbox records to the local operator while bootstrap is incomplete. Production still needs approved Super Admin bootstrap, applied RLS, and signed-in verification.
 
 ## Blocked by external access
 

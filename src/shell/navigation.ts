@@ -37,13 +37,17 @@ export const REVA_PAGES = [
   { id: "underwriting", label: "Underwriting" },
   { id: "transactions", label: "Transaction Coordination" },
   { id: "tasks", label: "Tasks and Collaboration" },
+  { id: "submissions", label: "My Submissions" },
   { id: "approvals", label: "Approval Center" },
   { id: "documents", label: "Document Center" },
   { id: "notifications", label: "Notifications" },
   { id: "automations", label: "AI Automation Center" },
   { id: "reports", label: "Reports and Analytics" },
+  { id: "performance", label: "My Performance" },
   { id: "configuration", label: "Client Configuration" },
   { id: "sandbox", label: "Sandbox and Testing" },
+  { id: "profile", label: "My Profile" },
+  { id: "preferences", label: "Personal Settings" },
 ] as const
 
 export type RevaPageId = (typeof REVA_PAGES)[number]["id"]

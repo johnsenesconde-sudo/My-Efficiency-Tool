@@ -12,6 +12,9 @@ import { FOLDERS } from "@/reva-os/seed"
 import type { Deal, OsAction, OsState, ScenarioResult, Task } from "@/reva-os/types"
 import { applicableWorkflowForDeal, evaluateStageTransition, stageRequirementsForDeal, workspacePipelineStages } from "@/reva-os/workflow"
 import { WorkspacesPanel } from "@/reva-os/workspaces"
+import { canAccessPage, canRunAutomationConsoles, navigationContextFromAccess, pageDeniedReason } from "@/accounts/navigation"
+import { roleProductCeiling } from "@/accounts/roles"
+import type { PlatformRole } from "@/accounts/types"
 import { REVA_PAGES, type RevaPageId } from "@/shell/navigation"
 
 export type ModuleId = RevaPageId
@@ -31,12 +34,18 @@ async function api(path: string, token: string, init?: RequestInit) {
 
 export function RealEstateOs({
   accessToken,
+  demonstration = true,
+  platformRole = null,
+  products,
   module,
   onModuleChange,
   onMeta,
   onBindClientSelect,
 }: {
   accessToken: string
+  demonstration?: boolean
+  platformRole?: string | null
+  products?: { command_center: boolean; email_assistant: boolean; real_estate_os: boolean; account_admin: boolean; integrations: boolean }
   module: ModuleId
   onModuleChange: (id: ModuleId) => void
   onMeta?: (meta: { unread: number; clientId: string; clientName: string; allowed: string[]; health: string; clients: { id: string; name: string }[] }) => void
@@ -72,7 +81,13 @@ export function RealEstateOs({
     }
   }
 
-  const allowed = state ? visibleNavFor(state) : REVA_PAGES.map((page) => page.id)
+  const navContext = navigationContextFromAccess({
+    demonstration,
+    platformRole: (platformRole as PlatformRole | null) ?? null,
+    products: products ?? (platformRole ? roleProductCeiling(platformRole as PlatformRole) : { command_center: demonstration, email_assistant: demonstration, real_estate_os: true, account_admin: demonstration, integrations: demonstration }),
+    osPerspective: state?.perspective ?? null,
+  }, state)
+  const allowed = (state ? visibleNavFor(state) : REVA_PAGES.map((page) => page.id)).filter((id) => canAccessPage(navContext, id) && (demonstration || id !== "sandbox"))
   const allowedKey = allowed.join(",")
   const unread = state
     ? visibleNotifications(state).filter((row) => !row.read).length
@@ -106,7 +121,7 @@ export function RealEstateOs({
   }, [onBindClientSelect])
 
   useEffect(() => {
-    if (state && !allowedKey.split(",").includes(module)) onModuleChange("overview")
+    if (state && module !== "profile" && module !== "preferences" && !allowedKey.split(",").includes(module)) onModuleChange("overview")
   }, [allowedKey, module, onModuleChange, state])
 
   if (state && dealScopeClientId !== state.selectedClientId) {
@@ -146,26 +161,30 @@ export function RealEstateOs({
         unread={unread}
         health={health}
         run={run}
+        demonstration={demonstration}
         onNotifications={() => onModuleChange("notifications")}
       />
 
       {error ? <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">{error}</p> : null}
 
-      {module === "overview" ? <OsOverview state={state} onOpen={setDealId} /> : null}
-      {module === "workspaces" ? <WorkspacesPanel state={state} run={run} /> : null}
-      {module === "leads" ? <LeadTable state={state} onOpen={setDealId} /> : null}
-      {module === "acquisitions" ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} /> : null}
-      {module === "pipeline" ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
-      {module === "underwriting" ? <Underwriting state={state} onOpen={setDealId} /> : null}
-      {module === "transactions" ? <Transactions state={state} onOpen={setDealId} /> : null}
-      {module === "tasks" ? <TasksPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
-      {module === "approvals" ? <ApprovalsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
-      {module === "documents" ? <DocumentsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
-      {module === "notifications" ? <NotificationsPanel state={state} run={run} onOpenModule={onModuleChange} /> : null}
-      {module === "automations" ? <AutomationsPanel state={state} accessToken={accessToken} /> : null}
-      {module === "reports" ? <Reports state={state} /> : null}
-      {module === "configuration" ? <Configuration state={state} /> : null}
-      {module === "sandbox" ? <SandboxPanel state={state} run={run} scenario={scenario} /> : null}
+      {!canAccessPage(navContext, module) && module !== "overview" ? <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">{pageDeniedReason(navContext, module)}</p> : null}
+      {module === "overview" && canAccessPage(navContext, "overview") ? <OsOverview state={state} onOpen={setDealId} platformRole={platformRole} /> : null}
+      {module === "workspaces" && canAccessPage(navContext, "workspaces") ? <WorkspacesPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
+      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadTable state={state} onOpen={setDealId} /> : null}
+      {module === "acquisitions" && canAccessPage(navContext, "acquisitions") ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} allowConsole={canRunAutomationConsoles(navContext)} /> : null}
+      {module === "pipeline" && canAccessPage(navContext, "pipeline") ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
+      {module === "underwriting" && canAccessPage(navContext, "underwriting") ? <Underwriting state={state} onOpen={setDealId} /> : null}
+      {module === "transactions" && canAccessPage(navContext, "transactions") ? <Transactions state={state} onOpen={setDealId} /> : null}
+      {module === "tasks" && canAccessPage(navContext, "tasks") ? <TasksPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
+      {module === "submissions" && canAccessPage(navContext, "submissions") ? <TasksPanel key={`${state.selectedClientId}:${state.perspective}:submissions`} state={state} run={run} submissionsOnly /> : null}
+      {module === "approvals" && canAccessPage(navContext, "approvals") ? <ApprovalsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
+      {module === "documents" && canAccessPage(navContext, "documents") ? <DocumentsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
+      {module === "notifications" && canAccessPage(navContext, "notifications") ? <NotificationsPanel state={state} run={run} onOpenModule={onModuleChange} allowedPages={allowed} /> : null}
+      {module === "automations" && canAccessPage(navContext, "automations") ? <AutomationsPanel state={state} accessToken={accessToken} allowConsoles={canRunAutomationConsoles(navContext)} vaTools={platformRole === "va"} /> : null}
+      {module === "reports" && canAccessPage(navContext, "reports") ? <Reports state={state} /> : null}
+      {module === "performance" && canAccessPage(navContext, "performance") ? <Reports state={state} performance /> : null}
+      {module === "configuration" && canAccessPage(navContext, "configuration") ? <Configuration state={state} /> : null}
+      {module === "sandbox" && canAccessPage(navContext, "sandbox") ? <SandboxPanel state={state} run={run} scenario={scenario} /> : null}
 
       {deal ? <DealDrawer state={state} deal={deal} onClose={() => setDealId(null)} run={run} /> : null}
     </div>
@@ -310,20 +329,20 @@ function Transactions({ state, onOpen }: { state: OsState; onOpen: (id: string) 
   )
 }
 
-function AcquisitionsPanel({ state, accessToken, onOpen }: { state: OsState; accessToken: string; onOpen: (id: string) => void }) {
+function AcquisitionsPanel({ state, accessToken, onOpen, allowConsole }: { state: OsState; accessToken: string; onOpen: (id: string) => void; allowConsole: boolean }) {
   return (
     <div className="grid gap-4">
       <LeadTable state={state} onOpen={onOpen} />
-      <AcquisitionsLab accessToken={accessToken} projectId="acquisitions-call-analyst" onRun={() => undefined} />
+      {allowConsole ? <AcquisitionsLab accessToken={accessToken} projectId="acquisitions-call-analyst" onRun={() => undefined} /> : <p className="text-sm text-[var(--ink-soft)]">Acquisition records for this workspace are shown above. Testing consoles and credentials stay in the Super Admin Command Center.</p>}
     </div>
   )
 }
 
 type RunAction = (action: OsAction) => Promise<{ ok: true; state: OsState } | { ok: false; error: string }>
 
-function TasksPanel({ state, run }: { state: OsState; run: RunAction }) {
+function TasksPanel({ state, run, submissionsOnly = false }: { state: OsState; run: RunAction; submissionsOnly?: boolean }) {
   const deals = clientRows(state.deals, state.selectedClientId)
-  const tasks = clientRows(state.tasks, state.selectedClientId)
+  const tasks = clientRows(state.tasks, state.selectedClientId).filter((task) => !submissionsOnly || ["Submitted for Review", "Revision Required", "Completed"].includes(task.status))
   const assignees = eligibleTaskAssignees(state)
   const people = clientRows(state.people, state.selectedClientId)
   const [title, setTitle] = useState("Review fictional repair notes")
@@ -613,7 +632,7 @@ function RelatedReminderList({ state, relatedId }: { state: OsState; relatedId: 
   )
 }
 
-function NotificationsPanel({ state, run, onOpenModule }: { state: OsState; run: RunAction; onOpenModule: (id: ModuleId) => void }) {
+function NotificationsPanel({ state, run, onOpenModule, allowedPages }: { state: OsState; run: RunAction; onOpenModule: (id: ModuleId) => void; allowedPages: string[] }) {
   const rows = visibleNotifications(state)
   const deferred = state.notifications.filter((row) => row.clientId === state.selectedClientId && row.role === state.perspective && row.deliveryStatus === "deferred" && !row.resolved)
   return (
@@ -629,7 +648,7 @@ function NotificationsPanel({ state, run, onOpenModule }: { state: OsState; run:
           <p className="mt-1 text-xs text-[var(--ink-soft)]">Responsible: {responsiblePersonName(state, row)} · Next action: {notificationNextAction(row)}{row.relatedId ? ` · Related: ${row.relatedId}` : ""}</p>
           <div className="mt-3 flex gap-2">
             <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "markRead", notificationId: row.id })}>Mark read</button>
-            <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => onOpenModule((row.href === "deals" ? "pipeline" : row.href) as ModuleId)}>Open related item</button>
+            {allowedPages.includes(row.href === "deals" ? "pipeline" : row.href) ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => onOpenModule((row.href === "deals" ? "pipeline" : row.href) as ModuleId)}>Open related item</button> : null}
           </div>
         </article>
       ))}
@@ -637,32 +656,39 @@ function NotificationsPanel({ state, run, onOpenModule }: { state: OsState; run:
   )
 }
 
-function AutomationsPanel({ state, accessToken }: { state: OsState; accessToken: string }) {
+function AutomationsPanel({ state, accessToken, allowConsoles, vaTools }: { state: OsState; accessToken: string; allowConsoles: boolean; vaTools: boolean }) {
   return (
     <div className="grid gap-4">
+      <h1 className="text-2xl font-semibold tracking-tight">{vaTools ? "AI Tools" : "AI Automation Center"}</h1>
       {state.automations.map((card) => (
         <article key={card.id} className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
           <h2 className="text-lg font-semibold">{card.name}</h2>
           <p className="mt-2 text-sm text-[var(--ink-soft)]">{card.description}</p>
           <p className="mt-2 text-sm">{card.implemented ? card.testingStatus : "Not Implemented"} · {card.version}</p>
-          <p className="mt-1 text-sm text-[var(--ink-soft)]">Blockers: {card.blockers}</p>
+          <p className="mt-1 text-sm text-[var(--ink-soft)]">Status: {card.blockers}</p>
         </article>
       ))}
-      {state.automationMode === "connected_test" ? <p className="text-sm text-[var(--ink-soft)]">Connected Test uses the existing authenticated Dead Lead and Acquisitions consoles. A successful HTTP response is not a passed workflow test.</p> : <p className="text-sm text-[var(--ink-soft)]">Mock mode keeps these consoles available for local inspection. Placeholder automations cannot be run.</p>}
-      <DeadLeadLab accessToken={accessToken} projectId="dead-lead-reactivation" onRun={() => undefined} />
-      <AcquisitionsLab accessToken={accessToken} projectId="acquisitions-call-analyst" onRun={() => undefined} />
+      {allowConsoles ? (
+        <>
+          {state.automationMode === "connected_test" ? <p className="text-sm text-[var(--ink-soft)]">Connected Test uses the existing authenticated Dead Lead and Acquisitions consoles. A successful HTTP response is not a passed workflow test.</p> : <p className="text-sm text-[var(--ink-soft)]">Mock mode keeps these consoles available for local inspection. Placeholder automations cannot be run.</p>}
+          <DeadLeadLab accessToken={accessToken} projectId="dead-lead-reactivation" onRun={() => undefined} />
+          <AcquisitionsLab accessToken={accessToken} projectId="acquisitions-call-analyst" onRun={() => undefined} />
+        </>
+      ) : (
+        <p className="text-sm text-[var(--ink-soft)]">This view shows authorized operational status only. Testing tools, credentials, integrations, and global execution logs are not available here.</p>
+      )}
     </div>
   )
 }
 
-function Reports({ state }: { state: OsState }) {
+function Reports({ state, performance = false }: { state: OsState; performance?: boolean }) {
   const figures = metrics(state)
   const tasks = clientRows(state.tasks, state.selectedClientId)
   const completed = tasks.filter((row) => row.status === "Completed").length
   return (
     <section className="grid gap-3">
       <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        <h2 className="text-lg font-semibold">Accountability</h2>
+        <h2 className="text-lg font-semibold">{performance ? "My Performance" : "Accountability"}</h2>
         <p className="mt-2 text-sm">Waiting on Client: {tasks.filter((row) => row.waitingOn === "Client").length}</p>
         <p className="text-sm">Waiting on CSM: {tasks.filter((row) => row.waitingOn === "CSM").length}</p>
         <p className="text-sm">Waiting on VA: {tasks.filter((row) => row.waitingOn === "VA").length}</p>

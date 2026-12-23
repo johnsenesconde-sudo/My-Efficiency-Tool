@@ -8,6 +8,7 @@ Verified from the local source on 21 December 2026. If this file and the code di
 - Dev server: `127.0.0.1:1234`, `strictPort: true`.
 - Entry: `src/main.tsx` → `src/App.tsx` → signed-in `src/shell/workspace.tsx`.
 - Auth client: `src/lib/supabase.ts` using `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- Account directory: `.data/reva-accounts.json` behind authenticated `/api/accounts/` routes. Proposed Supabase account tables are local review files only.
 
 ## Main surfaces
 
@@ -22,7 +23,9 @@ Verified from the local source on 21 December 2026. If this file and the code di
 
 ### Sign-in
 
-Browser → Supabase Auth. Private workspace renders only after a session exists.
+Browser → Supabase Auth. Private workspace renders only after a session exists. After sign-in, the browser loads `/api/accounts/me`. Demonstration mode remains available until Super Admin bootstrap is complete. Account mode uses the authenticated user id and assigned memberships.
+
+Forgot Password uses Supabase `resetPasswordForEmail` with a trusted local redirect. A recovery session opens Reset password and cannot open the private workspace. After `updateUser` succeeds, the app signs out and requires a fresh sign-in. Recovery mail is sent by Supabase Auth, not by the Email Assistant or n8n. Recovery simulation does not send email and does not change passwords. Unauthenticated local password changes are denied.
 
 ### Command Center
 
@@ -69,7 +72,7 @@ n8n cannot reach `http://localhost:1234`. The prepared remote receiver is the un
 
 ### Email Assistant
 
-Browser → Supabase tables for mail rows, and `sync-start` for Sync Inbox. Local function code lives in `supabase/functions`. Those functions are not assumed to be deployed or schema-compatible until verified.
+Browser → Supabase tables for mail rows, and `sync-start` for Sync Inbox. Those browser requests run only when the signed-in access context grants `email_assistant`. Local function code lives in `supabase/functions`. Those functions are not assumed to be deployed or schema-compatible until verified. Live mailbox RLS remains unverified.
 
 ## Local schema caution
 
@@ -77,7 +80,7 @@ Browser → Supabase tables for mail rows, and `sync-start` for Sync Inbox. Loca
 
 ### Real Estate OS
 
-Signed-in users can open Real Estate OS from the top navigation. The browser calls `/api/reva-os/state` and `/api/reva-os/action` with the existing access token. Vite middleware verifies that token, then reads or writes `.data/reva-os.json`. Records are fictional and listed by client workspace. The Client / VA / CSM switcher changes sandbox perspective only. Client Workspaces stores each client's configuration in that same local file. Workspace config actions are bound to `selectedClientId` and sandbox membership. A crafted `action.clientId` is rejected. The permissions matrix is evaluated from the active configuration. Deal stage changes use `src/reva-os/workflow.ts` and the deal's published `workflowVersion` snapshot. Unpublished draft workflow changes do not apply to existing operational deals. Notification timing uses `src/reva-os/notifications.ts` and the applicable published notification rules, including business hours, timezone, reminder interval, and supported escalation text. Draft notification rules do not override a published snapshot. `advanceTime` and `evaluateNotifications` evaluate due reminders from the simulated clock. That is sandbox evaluation, not a production scheduler. Legacy approval escalations still use `configs.escalationHours`. These are local sandbox controls, not production authorization. Workspace readiness is calculated from persisted configuration by `src/reva-os/workspace-readiness.ts`. Submit and publish still run `validateWorkspaceConfig` on the server and now return every remaining error. Other Real Estate OS tabs have not been redesigned to consume every configuration section yet. SOP Library accepts local `.txt` / `.md` uploads stored as untrusted text. Submit for review requires Draft. The deal drawer exposes CSM workflow migration. Client Workspaces UAT on 22 December 2026 is in `docs/CLIENT_WORKSPACES_UAT.md` and remains FAIL.
+Role-based navigation is defined in `src/accounts/navigation.ts`. The shell reads that registry for module and page visibility, grouped labels, and hash routes such as `#/reva/overview`. Direct hash navigation to a restricted page is denied in the UI. Account-mode `GET /api/reva-os/state` projects authorized workspaces and then removes unauthorized automation, integration, internal-note, and notification-link data. Restricted sandbox and integration actions are rejected by `authorizeOsAction`. Signed-in users can open Real Estate OS from the top navigation. The browser calls `/api/reva-os/state` and `/api/reva-os/action` with the existing access token. Vite middleware verifies that token, then reads or writes `.data/reva-os.json`. Records are fictional and listed by client workspace. The Client / VA / CSM switcher changes sandbox perspective only. Client Workspaces stores each client's configuration in that same local file. Workspace config actions are bound to `selectedClientId` and sandbox membership. A crafted `action.clientId` is rejected. The permissions matrix is evaluated from the active configuration. Deal stage changes use `src/reva-os/workflow.ts` and the deal's published `workflowVersion` snapshot. Unpublished draft workflow changes do not apply to existing operational deals. Notification timing uses `src/reva-os/notifications.ts` and the applicable published notification rules, including business hours, timezone, reminder interval, and supported escalation text. Draft notification rules do not override a published snapshot. `advanceTime` and `evaluateNotifications` evaluate due reminders from the simulated clock. That is sandbox evaluation, not a production scheduler. Legacy approval escalations still use `configs.escalationHours`. These are local sandbox controls, not production authorization. Workspace readiness is calculated from persisted configuration by `src/reva-os/workspace-readiness.ts`. Submit and publish still run `validateWorkspaceConfig` on the server and now return every remaining error. Other Real Estate OS tabs have not been redesigned to consume every configuration section yet. SOP Library accepts local `.txt` / `.md` uploads stored as untrusted text. Submit for review requires Draft. The deal drawer exposes CSM workflow migration. Account mode filters Real Estate OS responses to authorized workspaces and disables perspective switching. Demonstration mode remains labeled until Super Admin bootstrap. Client Workspaces UAT on 22 December 2026 is in `docs/CLIENT_WORKSPACES_UAT.md` and remains FAIL. Account details are in `docs/ACCOUNT_ARCHITECTURE.md`.
 
 ## What this architecture does not do
 

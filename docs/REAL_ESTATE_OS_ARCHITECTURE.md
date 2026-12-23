@@ -21,6 +21,8 @@ Client Workspaces is the configuration and onboarding source for each sandbox cl
 
 These sandbox checks are not production-grade multi-tenant authorization. `selectedClientId` is not production identity.
 
+On 23 December 2026, account mode was added on top of this sandbox. After Super Admin bootstrap, Real Estate OS identity comes from the authenticated user id and `.data/reva-accounts.json`. Account-mode `GET /api/reva-os/state` returns only authorized workspace records. Perspective switching is disabled in account mode. Until bootstrap is complete, an unmapped signed-in operator remains in labeled demonstration mode.
+
 ## Data
 
 Local file: `.data/reva-os.json`
@@ -67,4 +69,4 @@ Pipeline, Overview, and deal details use these helpers. Client Workspaces uses `
 
 ## Isolation limits
 
-Sandbox isolation is local file scoping by workspace ID plus membership and permission checks. It is not production-grade backend authorization or Supabase Row Level Security. Matching and mismatched `clientId` writes are covered by engine tests. Signed-in UI remains unverified. `GET /api/reva-os/state` still returns the full local file after sign-in.
+Sandbox isolation is local file scoping by workspace ID plus membership and permission checks. Account-mode reads and writes are filtered by authenticated membership. Demonstration mode still returns sandbox workspace records to the local operator while bootstrap is incomplete. This is not production-grade Supabase Row Level Security. Signed-in UI remains unverified.

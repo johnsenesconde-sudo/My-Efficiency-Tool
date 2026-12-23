@@ -21,7 +21,7 @@ Overall UAT remains **FAIL** because:
 
 - Signed-in Client Workspaces UI was not verified. The agent browser showed the Sign in page. No credentials were invented.
 - Signed-in existing Efficiency modules were not verified.
-- `GET /api/reva-os/state` still returns the full local sandbox file after sign-in. That is not production data isolation.
+- The 22 December finding that `GET /api/reva-os/state` returns the full local sandbox file after sign-in is stale relative to current source. Account-mode responses are now projected to authorized workspaces. Signed-in verification of that projection is still outstanding. This is not production data isolation.
 - There is no production notification scheduler, production identity-to-workspace authorization, or Supabase RLS for Real Estate OS.
 - Lead Management and several other operational modules still do not consume published business rules.
 

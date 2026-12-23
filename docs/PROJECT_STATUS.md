@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 22 December 2026, Client Workspaces re-audit.
+Last verified: 23 December 2026, password recovery security hardening.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -9,7 +9,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - App URL: `http://127.0.0.1:1234/`
 - Folder serving port 1234: `C:\Users\Admin\Desktop\AI Project`
 - Git branch: `Sandbox`
-- Working tree: uncommitted Client Workspaces changes plus a Phase 1 UI modernization. Nothing in this work was committed, pushed, or deployed.
+- Working tree: uncommitted local account and access-management work on top of commit `f29efa6`. Nothing in this pass was committed, pushed, or deployed.
 
 ## Implemented
 
@@ -43,6 +43,15 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Real Estate OS SOP file upload: Client Workspaces can upload a local `.txt` or `.md` SOP. The engine stores a sanitized filename and untrusted text, and rejects empty, oversized, binary, and non-text files. Engine tests passed. Signed-in upload UI was not verified.
 - Real Estate OS published-configuration versioning: Submit for review now requires Draft. A Published configuration cannot return to Under Review at the same version. Saving a change creates the next Draft version. Engine tests passed. Signed-in lifecycle UI was not verified.
 - Real Estate OS deal workflow migration: the deal drawer now exposes a CSM migrate control. The engine records the migration, keeps workspace isolation, and rejects VA, cross-workspace, no-op, and incompatible-stage migrations. Engine tests passed. Signed-in migrate UI was not verified.
+- Local account administration: synthetic account directory, invitation simulation, suspension, role and workspace assignment, and audit history. Account-mode Real Estate OS responses are filtered by authenticated membership. Demonstration mode remains labeled until Super Admin bootstrap. Live Supabase account tables were not created. Signed-in account UI was not verified.
+- Account linking and Super Admin setup UI: empty Bind user id clicks are rejected, linking uses the verified session, and first-administrator setup is guided. The owner later completed live bootstrap. `npm test` passed 186 tests after that earlier pass.
+- Account Ecosystem Phase 2: Super Admin-only security authority, view-only Team and Permissions for non-admins, team-member requests, Test Account Center with mocked provisioning, temporary-password enforcement, and My Profile. `npm test` passed 201 tests. Actual Supabase provisioning was not executed. Signed-in Phase 2 UI was not verified in the agent browser.
+- Mock test-login honesty repair: Test Account Center no longer presents a mocked password as a working Sign in credential. The live Synthetic CSM mock link was removed. `npm test` passed 202 tests. Actual Supabase provisioning was not executed.
+- Designated test accounts: the owner approved the live project for CSM, VA, and Client test accounts only. Local records were named and restricted. `npm test` passed 212 tests. The three Auth users were later created and linked. Super Admin was not changed. The owner later confirmed that all three designated test accounts can sign in.
+- Role-based navigation: `src/accounts/navigation.ts` now controls module and page access for every platform role. Account-mode Real Estate OS projection removes unauthorized automation, integration, internal-note, and notification-link data. `npm test` passed 221 tests. Signed-in role menus were not independently verified in the agent browser.
+- Forgot Password and account recovery: Sign in can start Supabase Auth recovery, show a generic inbox confirmation, open Reset password only for a recovery session, enforce the existing password policy, and return the user to Sign in after success. Recovery does not change roles, memberships, or Super Admin. `npm test` passed 230 tests. Mocked recovery tests did not send mail. Signed-in recovery and real email delivery were not verified.
+- Local recovery test: Forgot password can start a local-only recovery walkthrough that does not send email. After owner approval, that path can apply a new password to the three designated test accounts only. Super Admin cannot be changed. `npm test` passed 232 tests. The agent did not submit a live designated-account password change.
+- Password recovery security hardening: unauthenticated `POST /api/accounts/local-recovery-password` now denies password changes. Recovery simulation does not send email or change Auth passwords. Designated test-account resets stay in Super Admin Test Accounts. Recovery sessions cannot read private operational data. `npm test` passed 235 tests.
 
 ## Client Workspaces UAT
 
@@ -61,10 +70,26 @@ Failed or missing core requirements:
 - Signed-in Client Workspaces UI was not verified.
 - Signed-in Pipeline, Overview, and deal-detail workflow UI was not verified.
 - Signed-in notification timing UI was not verified.
-- `GET /api/reva-os/state` still returns the full local file after sign-in.
+- Account-mode `GET /api/reva-os/state` is projected to authorized workspaces in current source. Signed-in verification of that projection remains outstanding. The 22 December UAT note that the endpoint always returned the full file is stale.
 - Lead Management does not consume published business rules.
 
 Later the same day, a Client Workspaces re-audit repaired CW-UAT-17, CW-UAT-27, and CW-UAT-29 in the sandbox. Overall UAT remains FAIL because signed-in UI is blocked and production isolation is not implemented.
+
+## Verified on 23 December 2026
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- The agent browser showed Sign in. Invalid credentials produced a generic failure. The password recovery form opened. Start recovery was not submitted. Signed-in account UI was not verified.
+- Unauthenticated `/api/reva-os/state`, `/api/accounts/me`, `/api/accounts/directory`, `/api/dead-lead/status`, and `/api/acquisitions/status` returned 401.
+- Pre-change `npm test` passed 159 tests. After this work, `npm test` passed 178 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 stayed `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`.
+- `.data/reva-accounts.json` has 10 accounts, 4 bound Auth user ids, 6 unlinked synthetic accounts, and `bootstrapComplete` true.
+- Phase 2 verification: `npm test` passed 201 tests. Lint completed with existing warnings. Build succeeded. The Real Estate OS hash stayed `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`.
+- Mock-link repair: Synthetic CSM is unlinked again. Super Admin remains linked. `npm test` passed 202 tests. The Real Estate OS hash stayed `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`.
+- Designated test-account prep: Super Admin remains linked. The three test accounts are still unlinked. `npm test` passed 212 tests.
+- Designated Auth provisioning: the three test Auth users were created and linked. Super Admin remained unchanged. Audit records show passwords were assigned to all three test accounts. Signed-in test login was not verified in the agent browser.
+- Proposed SQL was not applied. No invitation or recovery email was sent. Client Workspaces UAT remains FAIL.
+- Recovery verification: the agent browser opened Forgot password, blocked an invalid email locally, and showed the expired and invalid recovery-link screens. Start recovery was not submitted. Hosted Supabase Site URL, redirect allowlist, recovery template, SMTP, and provider password policy were not inspected. Super Admin and the three designated test accounts remained unchanged. The Real Estate OS hash stayed `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`.
+- Recovery hardening verification: unauthenticated local reset requests returned 401. The agent browser completed Start recovery simulation, Open simulation link, password-policy rejection, and Recovery simulation complete. Expired and invalid recovery-link screens still appeared. No recovery email was sent. Super Admin remained unchanged. Current CSM, VA, and Client passwords were not changed. The Real Estate OS hash stayed `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`. Denial probes added safe `recovery.denied` audit events. The earlier `sim-csm` local recovery password update remains in the audit history.
 
 ## Verified on 22 December 2026
 
@@ -246,7 +271,7 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 - Client Workspaces SOP upload accepts local `.txt` and `.md` text only. It is not a production document store.
 - Client Workspaces integrations are mock labels only.
 - Lead Management does not consume published workspace business rules.
-- `GET /api/reva-os/state` still returns the full local sandbox file after sign-in.
+- In demonstration mode, `GET /api/reva-os/state` still returns sandbox workspace records to the local operator. Account mode filters that response to authorized workspaces. Production isolation and applied RLS are not implemented.
 
 ## Outstanding blockers
 

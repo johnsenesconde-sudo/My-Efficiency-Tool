@@ -16,6 +16,11 @@ Current automated tests:
 - `tests/integration.test.ts`
 - `tests/dead-lead.test.ts`
 - `tests/acquisitions.test.ts`
+- `tests/accounts.test.ts`
+- `tests/accounts-phase2.test.ts`
+- `tests/accounts-test-logins.test.ts`
+- `tests/navigation.test.ts`
+- `tests/recovery.test.ts`
 - `tests/reva-os.test.ts`
 - `tests/reva-os-workspaces.test.ts`
 - `tests/reva-os-tasks.test.ts`
@@ -52,6 +57,62 @@ Later the same day, a ChatGPT handoff verification pass again ran `npm test` and
 Later the same day, after the workspace readiness and onboarding validation phase, `npm test` passed 149 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in Client Workspaces readiness UI was not verified because the agent browser session showed Sign in.
 
 Later the same day, a Client Workspaces re-audit first ran `npm test` and got 149 passed. After SOP file upload, submit-from-Published versioning, and deal-migrate UI fixes, `npm test` passed 159 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. The live store hash stayed `7EAF12B9C6503B9A4007ED719C11D68B461632004DBF316AB65A96DFE0EF51AF`. Signed-in Client Workspaces UI was not verified because the agent browser session showed Sign in.
+
+On 23 December 2026, after the local account and access-management work, `npm test` passed 178 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Account tests used synthetic fixtures. Live invitation, recovery email, RLS, and signed-in account UI were not verified.
+
+Later the same day, after the account-linking and Super Admin setup UI work, `npm test` passed 186 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Live bootstrap was not activated. Signed-in account UI was not verified.
+
+Later the same day, after Account Ecosystem Phase 2, `npm test` passed 201 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Mock provisioning was tested. Actual Supabase provisioning was not executed. Signed-in Phase 2 UI was not verified in the agent browser.
+
+Later the same day, after the mock test-login honesty repair, `npm test` passed 202 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. The live Synthetic CSM mock link was removed. Actual Supabase provisioning was not executed. Signed-in Test Accounts UI was not verified in the agent browser.
+
+Later the same day, after the owner approved the live project for the three designated test accounts, `npm test` passed 212 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Actual Auth users were not created because the server-only service-role key is still missing. Signed-in test-account UI was not verified.
+
+Later the same day, the three designated Auth users were created on the approved live project and linked locally. Super Admin remained unchanged. Passwords were not stored. Audit records later showed password assignment for all three test accounts. Signed-in test-account login was not verified in the agent browser.
+
+Later the same day, after role-based navigation and module access, `npm test` passed 221 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. The owner reported that the three designated test accounts can sign in. The agent browser still showed Sign in, so signed-in role menus were not independently verified.
+
+Later the same day, after Forgot Password and account recovery, `npm test` passed 230 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Recovery tests used a mock inbox and did not send mail. The agent browser opened Forgot password, rejected an invalid email locally, and showed the expired and invalid recovery-link screens. Start recovery was not submitted. Signed-in recovery and real email delivery were not verified.
+
+Later the same day, a local recovery test path was added so the recovery screens can be walked without sending mail. `npm test` passed 231 tests. The agent browser completed Start local recovery test, Open local recovery link, password-policy rejection, and Local recovery test successful. No recovery email was sent and no password was changed.
+
+Later the same day, local recovery was allowed to apply a new password to the three designated test accounts only. `npm test` passed 232 tests. Super Admin remains protected. The agent did not submit a live designated-account password change.
+
+Later the same day, password recovery security hardening removed unauthenticated password changes. `npm test` passed 235 tests. Direct unauthenticated requests to `POST /api/accounts/local-recovery-password` returned 401. The agent browser completed the labeled recovery simulation. No recovery email was sent and no password was changed.
+
+### Recovery simulation, no email sent
+
+1. Open `http://127.0.0.1:1234/` and click **Forgot password**.
+2. Enter any well-formed email, including a fictional `example.test` address.
+3. Click **Start recovery simulation**. Do not click **Send recovery link**.
+4. Confirm **Check your inbox** and **Simulation inbox**.
+5. Click **Open simulation link**.
+6. Enter a short password and confirm the policy error.
+7. Enter a matching policy-compliant password and click **Finish simulation**.
+8. Confirm **Recovery simulation complete**. No password was changed.
+9. Confirm Super Admin and the current designated test-account passwords were not changed, and confirm no recovery email was sent.
+
+### Recovery checks that still need an owner-approved mailbox
+
+Do not use the fictional `example.test` accounts for real email delivery. Do not send recovery mail during automated testing.
+
+1. After approval, set the hosted Supabase Site URL and redirect allowlist to the local Efficiency address.
+2. Use one owner-approved real mailbox that already belongs to a non-Super-Admin test identity, or create no new Auth user until that approval exists.
+3. Open Forgot password, request one recovery email, and confirm the generic Check your inbox message.
+4. Open the provider link, set a policy-compliant password, and confirm the app returns to Sign in.
+5. Sign in with the new password and confirm role and workspace access are unchanged.
+6. Confirm Super Admin and the three designated test accounts were not modified unless that approved mailbox test explicitly targeted one designated account.
+
+### Signed-in manual checks for the three test accounts
+
+Use the existing passwords. Do not paste them into chat or docs.
+
+1. Sign in as CSM Test Account. Confirm the dock shows only Real Estate OS. Confirm the sidebar shows Assigned Client Workspaces, AI Automation Center, and Authorized Client Configuration. Confirm Northline can be selected and Cedar Demo cannot. Open `#/reva/sandbox` and `#/command/overview` and confirm both are denied.
+2. Sign in as VA Test Account. Confirm My Tasks, My Submissions, My Performance, and AI Tools. Confirm Transaction Coordination, Reports, Client Configuration, Command Center, and Email Assistant are absent. Confirm AI Tools shows only the approved acquisitions tool and no testing console.
+3. Sign in as Client Test Account. Confirm Company Profile opens PurchRock only. Confirm AI Automation Center, Command Center, Email Assistant, Account Administration, and Sandbox are absent. Open `#/reva/automations` and confirm denial. Confirm Overview shows business outcomes and pending decisions, without automation KPIs.
+4. On each account, refresh the browser and confirm the same role menu returns.
+5. Using existing PurchRock records, confirm Client assign, VA submit, reviewer revision, and approval still work. Do not reset either local store.
+
 
 ## Pass rules
 

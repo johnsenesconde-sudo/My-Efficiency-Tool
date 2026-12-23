@@ -9,12 +9,14 @@ export function OsToolbar({
   unread,
   health,
   run,
+  demonstration = true,
   onNotifications,
 }: {
   state: OsState
   unread: number
   health: string
   run: (action: OsAction) => Promise<unknown>
+  demonstration?: boolean
   onNotifications: () => void
 }) {
   const client = state.clients.find((row) => row.id === state.selectedClientId)
@@ -39,6 +41,7 @@ export function OsToolbar({
             ))}
           </select>
         </label>
+        {demonstration ? (
         <label className="flex min-w-[10rem] flex-1 items-center gap-2 text-xs text-[var(--ink-soft)]">
           Demonstration perspective
           <select
@@ -51,6 +54,10 @@ export function OsToolbar({
             <option value="csm">Client Services Manager</option>
           </select>
         </label>
+        ) : (
+          <StatusChip label="Account role" value={state.perspective} tone="ok" />
+        )}
+        {demonstration ? (
         <label className="flex items-center gap-2 text-xs text-[var(--ink-soft)]">
           Mode
           <select
@@ -62,6 +69,7 @@ export function OsToolbar({
             <option value="connected_test">Connected Test</option>
           </select>
         </label>
+        ) : null}
         <button
           type="button"
           className="reva-focus motion-spring h-8 rounded-lg border border-[var(--line)] px-3 text-xs"
@@ -71,7 +79,9 @@ export function OsToolbar({
         </button>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-[var(--ink-soft)]">
-        {client?.name ?? "Workspace"} is a fictional sandbox client. Client, VA, and CSM switching is a demonstration perspective only. It does not replace sign-in or grant production authorization. Connected Test is a local label and does not mean a live integration is connected.
+        {demonstration
+          ? `${client?.name ?? "Workspace"} is a fictional sandbox client. Client, VA, and CSM switching is a demonstration perspective only. It does not replace sign-in or grant production authorization. Connected Test is a local label and does not mean a live integration is connected.`
+          : `${client?.name ?? "Workspace"} is shown from the authenticated account membership. Perspective switching is disabled.`}
       </p>
     </section>
   )

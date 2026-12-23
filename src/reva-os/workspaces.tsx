@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { workspaceReviewFeedback } from "@/reva-os/collaboration"
 import { notificationRuleSupport } from "@/reva-os/notifications"
 import { clampPermissionMatrix, hasPermission } from "@/reva-os/permissions"
@@ -79,7 +79,8 @@ function statusTone(status: ReadinessItem["status"]) {
   return "text-[var(--status-warn)]"
 }
 
-export function WorkspacesPanel({ state, run }: { state: OsState; run: (action: OsAction) => Promise<unknown> }) {
+export function WorkspacesPanel({ state, run, accessToken, platformRole, demonstration }: { state: OsState; run: (action: OsAction) => Promise<unknown>; accessToken: string; platformRole: string | null; demonstration: boolean }) {
+  const clientScoped = platformRole === "client_admin" || platformRole === "client_team_member"
   const [openId, setOpenId] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -100,18 +101,26 @@ export function WorkspacesPanel({ state, run }: { state: OsState; run: (action: 
   const open = openId ? state.clients.find((row) => row.id === openId) ?? null : null
   const config = open ? state.workspaceConfigs.find((row) => row.clientId === open.id) ?? null : null
 
+  if (clientScoped) {
+    const own = state.clients.find((row) => row.id === state.selectedClientId) ?? null
+    const ownConfig = own ? state.workspaceConfigs.find((row) => row.clientId === own.id) ?? null : null
+    if (own && ownConfig) {
+      return <WorkspaceDashboard key={own.id} state={state} clientId={own.id} config={ownConfig} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} onBack={() => undefined} companyProfile />
+    }
+  }
+
   if (open && config) {
-    return <WorkspaceDashboard key={open.id} state={state} clientId={open.id} config={config} run={run} onBack={() => setOpenId(null)} />
+    return <WorkspaceDashboard key={open.id} state={state} clientId={open.id} config={config} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} onBack={() => setOpenId(null)} />
   }
 
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Client Workspaces</h2>
-          <p className="mt-1 text-sm text-[var(--ink-soft)]">Each workspace keeps its own configuration. Perspective switching is not authorization.</p>
+          <h2 className="text-lg font-semibold">{platformRole === "csm" ? "Assigned Client Workspaces" : "Client Workspaces"}</h2>
+          <p className="mt-1 text-sm text-[var(--ink-soft)]">{platformRole === "csm" ? "Only assigned workspaces are listed." : "Each workspace keeps its own configuration. Perspective switching is not authorization."}</p>
         </div>
-        {hasPermission(state, "configuration") && state.perspective !== "va" ? (
+        {hasPermission(state, "configuration") && state.perspective !== "va" && platformRole !== "client_admin" && platformRole !== "client_team_member" ? (
         <button type="button" className="h-11 rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white" onClick={() => setCreating((value) => !value)}>
           {creating ? "Cancel" : "Create workspace"}
         </button>
@@ -194,7 +203,7 @@ function CreateWorkspaceForm({ run, onDone }: { run: (action: OsAction) => Promi
   )
 }
 
-function WorkspaceDashboard({ state, clientId, config, run, onBack }: { state: OsState; clientId: string; config: WorkspaceConfig; run: (action: OsAction) => Promise<unknown>; onBack: () => void }) {
+function WorkspaceDashboard({ state, clientId, config, run, accessToken, platformRole, demonstration, onBack, companyProfile = false }: { state: OsState; clientId: string; config: WorkspaceConfig; run: (action: OsAction) => Promise<unknown>; accessToken: string; platformRole: string | null; demonstration: boolean; onBack: () => void; companyProfile?: boolean }) {
   const client = state.clients.find((row) => row.id === clientId)!
   const [section, setSection] = useState<SectionId>("profile")
   const people = state.people.filter((row) => row.clientId === clientId)
@@ -208,8 +217,9 @@ function WorkspaceDashboard({ state, clientId, config, run, onBack }: { state: O
     <section className="grid gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <button type="button" className="text-sm text-[var(--reva-blue)]" onClick={onBack}>Back to directory</button>
-          <h2 className="mt-2 text-xl font-semibold">{client.name}</h2>
+          {companyProfile ? null : <button type="button" className="text-sm text-[var(--reva-blue)]" onClick={onBack}>Back to directory</button>}
+          <h2 className="mt-2 text-xl font-semibold">{companyProfile ? "Company Profile" : client.name}</h2>
+          {companyProfile ? <p className="mt-1 text-sm text-[var(--ink-soft)]">{client.name}</p> : null}
           <p className="mt-1 text-sm text-[var(--ink-soft)]">Version {config.version} · {config.status} · published {config.publishedVersion ?? "none"}</p>
           <p className="mt-1 text-sm text-[var(--ink-soft)]">{config.status === "Published" ? "Published configuration is the operational snapshot." : "Draft or unpublished configuration does not override a published snapshot."}</p>
         </div>
@@ -226,15 +236,15 @@ function WorkspaceDashboard({ state, clientId, config, run, onBack }: { state: O
       {review ? <p className="text-sm">{review.actorName} · {review.resultingStatus}. {review.message ?? "No review note recorded."} Next action: {review.nextAction}</p> : null}
       {canConfigure ? <EditWorkspaceForm state={state} clientId={clientId} run={run} /> : null}
       <div className="flex gap-2 overflow-x-auto">
-        {SECTIONS.map(([id, label]) => (
+        {SECTIONS.filter(([id]) => !(companyProfile && id === "integrations") && !(platformRole !== "super_admin" && platformRole !== "csm" && id === "integrations")).map(([id, label]) => (
           <button key={id} type="button" className={`shrink-0 rounded-full px-3 py-2 text-sm ${section === id ? "bg-[var(--surface-2)] text-[var(--reva-blue)]" : "text-[var(--ink-soft)]"}`} onClick={() => setSection(id)}>
             {label}
           </button>
         ))}
       </div>
+      {section === "team" ? <TeamSection clientId={clientId} people={people} permissions={config.permissions} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
       <fieldset disabled={!canConfigure} className="grid gap-4 disabled:opacity-80">
       {section === "profile" ? <ProfileSection clientId={clientId} profile={config.profile} people={people} run={run} /> : null}
-      {section === "team" ? <TeamSection clientId={clientId} people={people} permissions={config.permissions} run={run} /> : null}
       {section === "rules" ? <RulesSection clientId={clientId} rules={config.businessRules} run={run} /> : null}
       {section === "workflow" ? <WorkflowSection clientId={clientId} stages={config.workflow} run={run} /> : null}
       {section === "sops" ? <SopSection clientId={clientId} config={config} run={run} /> : null}
@@ -477,15 +487,68 @@ function ProfileSection({ clientId, profile, people, run }: { clientId: string; 
   )
 }
 
-function TeamSection({ clientId, people, permissions, run }: { clientId: string; people: OsState["people"]; permissions: PermissionMatrix; run: (action: OsAction) => Promise<unknown> }) {
+function TeamSection({ clientId, people, permissions, run, accessToken, platformRole, demonstration }: { clientId: string; people: OsState["people"]; permissions: PermissionMatrix; run: (action: OsAction) => Promise<unknown>; accessToken: string; platformRole: string | null; demonstration: boolean }) {
   const ceiling = defaultPermissions()
+  const canEditSecurity = demonstration || platformRole === "super_admin"
+  const canRequest = demonstration || platformRole === "client_admin" || platformRole === "csm" || platformRole === "super_admin"
   const [draft, setDraft] = useState(() => clampPermissionMatrix(permissions))
+  const [members, setMembers] = useState<{ id: string; displayName: string; platformRole: string; status: string }[]>([])
+  const [requests, setRequests] = useState<{ id: string; fullName: string; status: string; requestedRole: string; rejectionReason: string | null }[]>([])
+  const [fullName, setFullName] = useState("")
+  const [email, setEmail] = useState("")
+  const [requestedRole, setRequestedRole] = useState("client_team_member")
+  const [responsibilities, setResponsibilities] = useState("")
+  const [justification, setJustification] = useState("")
+  const [message, setMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    void fetch(`/api/accounts/team?workspaceId=${encodeURIComponent(clientId)}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      .then((response) => response.json())
+      .then((body: { members?: typeof members; requests?: typeof requests }) => {
+        setMembers(body.members ?? [])
+        setRequests(body.requests ?? [])
+      })
+      .catch(() => setMessage("Team records could not be loaded."))
+  }, [accessToken, clientId])
+
+  async function submitRequest() {
+    const response = await fetch("/api/accounts/requests", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "createTeamRequest", fullName, email, requestedRole, workspaceId: clientId, responsibilities, justification }),
+    })
+    const body = await response.json() as { ok?: boolean; error?: string; requests?: typeof requests }
+    if (!body.ok) setMessage(body.error || "The team request was denied.")
+    else {
+      setRequests(body.requests ?? [])
+      setMessage("Request submitted. Review does not grant access.")
+    }
+  }
+
+  async function review(requestId: string, decision: "approve" | "reject") {
+    const reason = decision === "reject" ? window.prompt("Rejection reason") ?? "" : undefined
+    const response = await fetch("/api/accounts/requests", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "reviewTeamRequest", requestId, decision, reason }),
+    })
+    const body = await response.json() as { ok?: boolean; error?: string; requests?: typeof requests }
+    if (!body.ok) setMessage(body.error || "The review was denied.")
+    else setRequests(body.requests ?? [])
+  }
+
   return (
     <section className="grid gap-4">
       <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h3 className="font-medium">Team</h3>
-        {people.map((person) => <p key={person.id} className="mt-2 text-sm">{person.name} · {person.teamRole} · perspective {person.role}</p>)}
-        <p className="mt-3 text-xs text-[var(--ink-soft)]">These sandbox roles do not replace sign-in. Hiding a button is not security enforcement.</p>
+        {!canEditSecurity ? <p className="mt-2 text-sm text-[var(--ink-soft)]">Security access is managed by REVA administrators. You can still complete authorized operational work in this workspace.</p> : null}
+        {(members.length ? members : people.map((person) => ({ id: person.id, displayName: person.name, platformRole: person.teamRole, status: "sandbox" }))).map((person) => (
+          <div key={person.id} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium">{person.displayName}</span>
+            <span className="rounded-full border border-[var(--line)] px-2 py-0.5 text-xs">{person.platformRole.replaceAll("_", " ")}</span>
+            <span className="rounded-full border border-[var(--line)] px-2 py-0.5 text-xs">{person.status.replaceAll("_", " ")}</span>
+          </div>
+        ))}
       </article>
       <article className="overflow-x-auto rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h3 className="font-medium">Permissions matrix</h3>
@@ -494,18 +557,70 @@ function TeamSection({ clientId, people, permissions, run }: { clientId: string;
           <tbody>
             {TEAM_ROLES.map((role) => (
               <tr key={role} className="border-t border-[var(--line)]">
-                <td className="px-2 py-2">{role}</td>
+                <td className="px-2 py-2">{role.replaceAll("_", " ")}</td>
                 {PERMISSION_AREAS.map((area) => (
                   <td key={area} className="px-2 py-2">
-                    <input type="checkbox" checked={draft[role][area]} disabled={!ceiling[role][area]} onChange={(event) => setDraft({ ...draft, [role]: { ...draft[role], [area]: event.target.checked } })} />
+                    {canEditSecurity ? (
+                      <input type="checkbox" checked={draft[role][area]} disabled={!ceiling[role][area]} onChange={(event) => setDraft({ ...draft, [role]: { ...draft[role], [area]: event.target.checked } })} />
+                    ) : (
+                      <span>{draft[role][area] ? "Allowed" : "Restricted"}</span>
+                    )}
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-[var(--ink-soft)]">Saved matrix changes stay in draft until publish when a published version already exists. Role limits cannot be exceeded. Unknown permissions are denied.</p>
-        <button type="button" className="mt-4 h-11 rounded-full bg-[var(--reva-blue)] px-4 text-sm text-white" onClick={() => void run({ type: "savePermissions", clientId, permissions: clampPermissionMatrix(draft) })}>Save permissions</button>
+        {canEditSecurity ? (
+          <button type="button" className="mt-4 h-11 rounded-full bg-[var(--reva-blue)] px-4 text-sm text-white" onClick={() => void run({ type: "savePermissions", clientId, permissions: clampPermissionMatrix(draft) })}>Save permissions</button>
+        ) : (
+          <p className="mt-3 text-sm text-[var(--ink-soft)]">Permission editing is restricted. Workspace configuration cannot raise an account above its platform role.</p>
+        )}
+      </article>
+      {canRequest ? (
+        <article className="grid gap-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <h3 className="font-medium">Request a team member</h3>
+          <input className={fieldClass} placeholder="Full name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
+          <input className={fieldClass} placeholder="Email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <select className={fieldClass} value={requestedRole} onChange={(event) => setRequestedRole(event.target.value)}>
+            <option value="client_team_member">Client Team Member</option>
+            <option value="va">Virtual Assistant</option>
+            <option value="client_admin">Client Administrator</option>
+            <option value="csm">Client Services Manager</option>
+          </select>
+          <textarea className="min-h-20 rounded-xl border border-[var(--line)] bg-[var(--desk)] p-3 text-sm" placeholder="Job responsibilities" value={responsibilities} onChange={(event) => setResponsibilities(event.target.value)} />
+          <textarea className="min-h-20 rounded-xl border border-[var(--line)] bg-[var(--desk)] p-3 text-sm" placeholder="Business justification" value={justification} onChange={(event) => setJustification(event.target.value)} />
+          <button type="button" className="h-11 w-fit rounded-full bg-[var(--reva-blue)] px-4 text-sm text-white" disabled={!fullName.trim() || !email.includes("@") || !responsibilities.trim() || !justification.trim()} onClick={() => void submitRequest()}>Submit request</button>
+        </article>
+      ) : null}
+      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h3 className="font-medium">Request history</h3>
+        {requests.length === 0 ? <p className="mt-2 text-sm text-[var(--ink-soft)]">No team requests for this workspace.</p> : requests.map((request) => (
+          <div key={request.id} className="mt-3 rounded-2xl border border-[var(--line)] p-3 text-sm">
+            <p className="font-medium">{request.fullName} · {request.requestedRole.replaceAll("_", " ")}</p>
+            <p className="text-[var(--ink-soft)]">Status: {request.status.replaceAll("_", " ")}{request.rejectionReason ? ` · ${request.rejectionReason}` : ""}</p>
+            {(platformRole === "csm" || platformRole === "super_admin" || demonstration) && (request.status === "csm_review" || request.status === "super_admin_review") ? (
+              <div className="mt-2 flex gap-2">
+                <button type="button" className="h-10 rounded-full bg-[var(--reva-blue)] px-3 text-sm text-white" onClick={() => void review(request.id, "approve")}>Approve review</button>
+                <button type="button" className="h-10 rounded-full border border-[var(--line)] px-3 text-sm" onClick={() => void review(request.id, "reject")}>Reject</button>
+              </div>
+            ) : null}
+            {(platformRole === "super_admin" || demonstration) && request.status === "approved" ? (
+              <button type="button" className="mt-2 h-10 rounded-full bg-[var(--reva-blue)] px-3 text-sm text-white" onClick={() => {
+                if (!window.confirm("Provision this approved request as a local invitation? No email will be sent.")) return
+                void fetch("/api/accounts/requests", {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ type: "provisionTeamRequest", requestId: request.id, confirm: true }),
+                }).then((response) => response.json()).then((body: { ok?: boolean; error?: string; requests?: typeof requests }) => {
+                  if (!body.ok) setMessage(body.error || "Provisioning was denied.")
+                  else setRequests(body.requests ?? [])
+                })
+              }}>Provision account</button>
+            ) : null}
+          </div>
+        ))}
+        {message ? <p className="mt-3 text-sm" role="status">{message}</p> : null}
       </article>
     </section>
   )

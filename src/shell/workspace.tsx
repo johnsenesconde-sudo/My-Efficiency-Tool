@@ -14,9 +14,22 @@ import {
   type EmailPageId,
   type RevaPageId,
 } from "@/shell/navigation"
+import {
+  canAccessModule,
+  canAccessPage,
+  landingModule,
+  navigationContextFromAccess,
+  pageDeniedReason,
+  pageLabel,
+  visibleNavGroups,
+  visibleRevaPages,
+} from "@/accounts/navigation"
 import { useDesk } from "@/shell/use-desk"
 import { useSync } from "@/shell/use-sync"
 import { applyWorkspaceTheme, useTheme, workspaceThemeFor, type ThemeChoice } from "@/theme"
+import { AccountAdministration } from "@/accounts/account-admin"
+import { MyProfile } from "@/accounts/my-profile"
+import type { PublicAccess } from "@/accounts/access-client"
 import { CommandCenter } from "@/command/command-center"
 import { RealEstateOs } from "@/reva-os/reva-os"
 
@@ -39,28 +52,34 @@ const fieldClass =
 export function Workspace({
   email,
   accessToken,
+  access,
   onLogout,
 }: {
   email: string
   accessToken: string
+  access: PublicAccess
   onLogout: () => void
 }) {
-  const [module, setModule] = useState<AppModuleId>("command")
+  const navContext = navigationContextFromAccess(access)
+  const landing: AppModuleId = landingModule(navContext)
+  const [module, setModule] = useState<AppModuleId>(landing)
   const [commandPage, setCommandPage] = useState<CommandPageId>("overview")
   const [emailView, setEmailView] = useState<EmailPageId>("overview")
   const [revaPage, setRevaPage] = useState<RevaPageId>("overview")
+  const [deniedPage, setDeniedPage] = useState<string | null>(null)
   const [revaMeta, setRevaMeta] = useState({
     unread: 0,
     clientId: "",
     clientName: "Sandbox workspace",
-    allowed: REVA_PAGES.map((page) => page.id),
+    allowed: visibleRevaPages(navContext).map((page) => page.id),
     health: "Loading sandbox store",
     clients: [] as { id: string; name: string }[],
   })
   const [detail, setDetail] = useState<DeskDetail | null>(null)
   const selectClientRef = useRef<((clientId: string) => void) | null>(null)
-  const sync = useSync(accessToken)
-  const desk = useDesk()
+  const canUseEmail = access.products.email_assistant
+  const sync = useSync(accessToken, canUseEmail)
+  const desk = useDesk(canUseEmail)
   const onRevaMeta = useCallback((meta: { unread: number; clientId: string; clientName: string; allowed: string[]; health: string; clients: { id: string; name: string }[] }) => {
     setRevaMeta({
       unread: meta.unread,
@@ -82,13 +101,54 @@ export function Workspace({
     if (sync.phase === "completed" || sync.phase === "synchronizing") void desk.reload()
   }, [sync.phase, sync.run?.last_event_at, desk.reload])
 
+  useEffect(() => {
+    const applyHash = () => {
+      const raw = window.location.hash.replace(/^#\/?/, "")
+      if (!raw) return
+      const [nextModule, nextPage] = raw.split("/")
+      if (!nextModule) return
+      if (!canAccessModule(navigationContextFromAccess(access), nextModule)) {
+        setDeniedPage("This module is not available for this account.")
+        setModule(landingModule(navigationContextFromAccess(access)))
+        return
+      }
+      setDeniedPage(null)
+      setModule(nextModule as AppModuleId)
+      if (nextModule === "command" && nextPage) setCommandPage(nextPage as CommandPageId)
+      if (nextModule === "email" && nextPage) setEmailView(nextPage as EmailPageId)
+      if (nextModule === "reva" && nextPage) {
+        const reason = pageDeniedReason(navigationContextFromAccess(access), nextPage)
+        if (reason) {
+          setDeniedPage(reason)
+          setRevaPage("overview")
+          return
+        }
+        setRevaPage(nextPage as RevaPageId)
+      }
+    }
+    applyHash()
+    window.addEventListener("hashchange", applyHash)
+    return () => window.removeEventListener("hashchange", applyHash)
+  }, [access])
+
+  useEffect(() => {
+    const page = module === "command" ? commandPage : module === "email" ? emailView : module === "reva" ? revaPage : "settings"
+    const next = `#/${module}/${page}`
+    if (window.location.hash !== next) window.history.replaceState(null, "", next)
+  }, [module, commandPage, emailView, revaPage])
+
+  const groupedRevaPages = visibleNavGroups(navigationContextFromAccess(access)).flatMap((group) =>
+    group.items
+      .filter((page) => revaMeta.allowed.includes(page.id) || page.id === "profile" || page.id === "preferences")
+      .map((page) => ({ id: page.id, label: page.label, group: group.label })),
+  )
   const pages =
     module === "command"
       ? [...COMMAND_PAGES]
       : module === "email"
         ? [...EMAIL_PAGES]
         : module === "reva"
-          ? REVA_PAGES.filter((page) => revaMeta.allowed.includes(page.id))
+          ? groupedRevaPages
           : []
   const pageId = module === "command" ? commandPage : module === "email" ? emailView : module === "reva" ? revaPage : "settings"
   const pageTitle =
@@ -97,12 +157,15 @@ export function Workspace({
       : module === "email"
         ? EMAIL_PAGES.find((page) => page.id === emailView)?.label ?? "Mail overview"
         : module === "reva"
-          ? REVA_PAGES.find((page) => page.id === revaPage)?.label ?? "Overview"
+          ? pageLabel(navigationContextFromAccess(access), revaPage)
           : "Settings"
   const purchrockWorkspace = module === "reva" && revaMeta.clientId === "purchrock"
+  const allowedModules = (["command", "reva", "email", "settings"] as AppModuleId[]).filter((id) => canAccessModule(navigationContextFromAccess(access), id))
   const contextLabel =
     module === "reva"
-      ? `${revaMeta.clientName} · Sandbox · Demonstration perspective`
+      ? access.demonstration
+        ? `${revaMeta.clientName} · Sandbox · Demonstration perspective`
+        : `${revaMeta.clientName} · Account mode · ${access.platformRole}`
       : module === "email"
         ? "Email Assistant · drafts stay unsent"
         : module === "settings"
@@ -126,53 +189,95 @@ export function Workspace({
         selectedWorkspaceId={module === "reva" ? revaMeta.clientId || null : null}
         onWorkspace={(id) => selectClientRef.current?.(id)}
         onModule={(id) => {
+          if (!canAccessModule(navigationContextFromAccess(access), id)) {
+            setDeniedPage("This module is not available for this account.")
+            return
+          }
+          setDeniedPage(null)
           setModule(id)
           setDetail(null)
         }}
         onPage={(id) => {
           if (module === "command") setCommandPage(id as CommandPageId)
           if (module === "email") setEmailView(id as EmailPageId)
-          if (module === "reva") setRevaPage(id as RevaPageId)
+          if (module === "reva") {
+            const reason = pageDeniedReason(navigationContextFromAccess(access), id)
+            if (reason) {
+              setDeniedPage(reason)
+              return
+            }
+            setDeniedPage(null)
+            setRevaPage(id as RevaPageId)
+          }
         }}
         onNotifications={() => {
-          if (module === "reva") {
+          if (canAccessPage(navigationContextFromAccess(access), "notifications")) {
+            setModule("reva")
             setRevaPage("notifications")
             return
           }
+          if (!access.products.email_assistant) return
           setModule("email")
           setEmailView("review")
         }}
-        onSettings={() => setModule("settings")}
+        onSettings={() => {
+          if (canAccessModule(navigationContextFromAccess(access), "settings")) setModule("settings")
+          else {
+            setModule("reva")
+            setRevaPage("preferences")
+          }
+        }}
         onLogout={onLogout}
+        allowedModules={allowedModules}
       >
         {module === "command" ? (
           <CommandCenter email={email} accessToken={accessToken} section={commandPage} />
         ) : null}
-        {module === "reva" ? (
+        {deniedPage ? <p className="reva-panel mb-4 p-3 text-sm text-[var(--status-bad)]" role="alert">{deniedPage}</p> : null}
+        {module === "reva" && revaPage === "profile" ? <MyProfile accessToken={accessToken} access={access} /> : null}
+        {module === "reva" && revaPage === "preferences" ? <Settings email={email} accessToken={accessToken} access={access} onLogout={onLogout} sync={sync} messageCount={desk.messages.length} personalOnly /> : null}
+        {module === "reva" && revaPage !== "profile" && revaPage !== "preferences" ? (
           <RealEstateOs
             accessToken={accessToken}
+            demonstration={access.demonstration}
+            platformRole={access.platformRole}
+            products={access.products}
             module={revaPage}
             onModuleChange={setRevaPage}
             onMeta={onRevaMeta}
             onBindClientSelect={onBindClientSelect}
           />
         ) : null}
-        {module === "email" && emailView === "overview" ? <Overview sync={sync} desk={desk} /> : null}
-        {module === "email" && emailView === "actions" ? <ActionItems desk={desk} /> : null}
-        {module === "email" && emailView === "drafts" ? <QueueList
+        {module === "reva" && (revaPage === "profile" || revaPage === "preferences") ? (
+          <div className="hidden">
+            <RealEstateOs
+              accessToken={accessToken}
+              demonstration={access.demonstration}
+            platformRole={access.platformRole}
+            products={access.products}
+            module="overview"
+              onModuleChange={setRevaPage}
+              onMeta={onRevaMeta}
+              onBindClientSelect={onBindClientSelect}
+            />
+          </div>
+        ) : null}
+        {module === "email" && canUseEmail && emailView === "overview" ? <Overview sync={sync} desk={desk} /> : null}
+        {module === "email" && canUseEmail && emailView === "actions" ? <ActionItems desk={desk} /> : null}
+        {module === "email" && canUseEmail && emailView === "drafts" ? <QueueList
           title="Drafts"
           empty="No drafts yet. They will appear here when n8n writes them in. Blocked drafts stay out of Action Items."
           rows={desk.actions.filter((row) => row.draft_exists && row.draft_id)}
           desk={desk}
         /> : null}
-        {module === "email" && emailView === "review" ? <QueueList
+        {module === "email" && canUseEmail && emailView === "review" ? <QueueList
           title="Needs Review"
           empty="Nothing is waiting for review. Items labeled Needs Review will appear here when n8n writes them in."
           rows={desk.actions.filter((row) => row.review_required)}
           desk={desk}
         /> : null}
-        {module === "email" && emailView === "mail" ? <MailView desk={desk} /> : null}
-        {module === "settings" ? <Settings email={email} onLogout={onLogout} sync={sync} messageCount={desk.messages.length} /> : null}
+        {module === "email" && canUseEmail && emailView === "mail" ? <MailView desk={desk} /> : null}
+        {module === "settings" ? <Settings email={email} accessToken={accessToken} access={access} onLogout={onLogout} sync={sync} messageCount={desk.messages.length} /> : null}
       </AppFrame>
       <DetailDrawer item={detail} onClose={() => setDetail(null)} />
       <SyncDrawer sync={sync} />
@@ -431,14 +536,20 @@ function MailView({ desk }: { desk: ReturnType<typeof useDesk> }) {
 
 function Settings({
   email,
+  accessToken,
+  access,
   onLogout,
   sync,
   messageCount,
+  personalOnly = false,
 }: {
   email: string
+  accessToken: string
+  access: PublicAccess
   onLogout: () => void
   sync: ReturnType<typeof useSync>
   messageCount: number
+  personalOnly?: boolean
 }) {
   const { theme, setTheme } = useTheme()
   const [timezone, setTimezone] = useState(readTimezone)
@@ -452,11 +563,17 @@ function Settings({
   }, [timezone])
 
   return (
-    <section className="grid max-w-2xl gap-4">
+    <section className="grid gap-4">
+      <div className="grid max-w-2xl gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 className="text-sm font-medium text-[var(--ink-soft)]">Signed in</h2>
         <p className="mt-2 text-lg">{email}</p>
+        <p className="mt-2 text-sm text-[var(--ink-soft)]">
+          {access.demonstration
+            ? "Demonstration mode. Client, VA, and CSM switching uses synthetic sandbox records and is not production authorization."
+            : `Account mode · ${access.account?.displayName ?? "Assigned account"} · ${access.platformRole}`}
+        </p>
         <button
           type="button"
           className="motion-spring mt-4 h-10 rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white"
@@ -489,11 +606,15 @@ function Settings({
           </select>
         </label>
       </article>
-      <IntegrationCard sync={sync} messageCount={messageCount} />
+      {!personalOnly && (access.products.email_assistant || access.products.integrations) ? <IntegrationCard sync={sync} messageCount={messageCount} /> : null}
+      </div>
+      {!personalOnly && access.products.account_admin ? <AccountAdministration accessToken={accessToken} /> : null}
+      <div className="grid max-w-2xl gap-4">
+      <MyProfile accessToken={accessToken} access={access} />
       <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
         <h2 className="text-sm font-medium">Password reset and MFA</h2>
         <p className="mt-2 text-sm leading-relaxed text-[var(--ink-soft)]">
-          Unavailable. This app does not send email, and those administrator actions are not turned on yet.
+          Password recovery is available from the sign-in screen through the authentication provider. This app does not send email. Administrator MFA remains a documented enforcement step and is not turned on in this local build.
         </p>
         <div className="mt-4 flex gap-2">
           <button type="button" disabled className="h-10 rounded-full border border-[var(--line)] px-4 text-sm opacity-50">
@@ -504,19 +625,22 @@ function Settings({
           </button>
         </div>
       </article>
-      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        <h2 className="text-sm font-medium">Labels</h2>
-        <p className="mt-2 text-sm text-[var(--ink-soft)]">
-          These names are ready for later records. None are applied, because no mail is stored.
-        </p>
-        <ul className="mt-3 flex flex-wrap gap-2">
-          {SUPPORTED_LABELS.map((label) => (
-            <li key={label} className="rounded-full border border-[var(--line)] px-3 py-1 text-sm">
-              {label}
-            </li>
-          ))}
-        </ul>
-      </article>
+      {!personalOnly && access.products.email_assistant ? (
+        <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <h2 className="text-sm font-medium">Labels</h2>
+          <p className="mt-2 text-sm text-[var(--ink-soft)]">
+            These names are ready for later records. None are applied, because no mail is stored.
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {SUPPORTED_LABELS.map((label) => (
+              <li key={label} className="rounded-full border border-[var(--line)] px-3 py-1 text-sm">
+                {label}
+              </li>
+            ))}
+          </ul>
+        </article>
+      ) : null}
+      </div>
     </section>
   )
 }

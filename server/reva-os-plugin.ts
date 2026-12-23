@@ -1,9 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vite"
-import { isolateRecord, scoped } from "../src/reva-os/engine.ts"
+import { authorizeOsAction, clientAllowed, prepareAccountOsState, projectOsState, publicAccess, resolveAccess } from "../src/accounts/authorize.ts"
+import { teamRequestNotifications } from "../src/accounts/request-notifications.ts"
+import { applyAction, isolateRecord, scoped } from "../src/reva-os/engine.ts"
 import { mismatchedWorkspaceAction } from "../src/reva-os/permissions.ts"
 import type { OsAction } from "../src/reva-os/types.ts"
-import { loadOsState, mutateOsState } from "./reva-os-store.ts"
+import { loadAccountDirectory, saveAccountDirectory } from "./account-store.ts"
+import { recoverySessionDeniedMessage } from "../src/accounts/recovery.ts"
+import { requireAuthUser } from "./auth.ts"
+import { loadOsState, mutateOsState, saveOsState } from "./reva-os-store.ts"
 
 type EnvMap = Record<string, string>
 const MAX_BODY_BYTES = 200_000
@@ -32,38 +37,50 @@ function readBody(req: IncomingMessage) {
   })
 }
 
-async function requireUser(req: IncomingMessage, env: EnvMap) {
-  const header = req.headers.authorization
-  if (!header?.startsWith("Bearer ")) return null
-  const url = env.VITE_SUPABASE_URL
-  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
-  if (!url || !key) return null
-  const response = await fetch(`${url.replace(/\/$/, "")}/auth/v1/user`, {
-    headers: { Authorization: header, apikey: key },
-  })
-  if (!response.ok) return null
-  const user = (await response.json()) as { id?: string }
-  return user.id ?? null
+function projectedPayload(access: ReturnType<typeof resolveAccess>, state = loadOsState()) {
+  const projected = projectOsState(state, access)
+  const notices = teamRequestNotifications(loadAccountDirectory(), access)
+  const merged = { ...projected, notifications: [...notices, ...projected.notifications] }
+  return { state: merged, scoped: scoped(merged), access: publicAccess(access) }
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
   const url = req.url?.split("?")[0] ?? ""
   if (!url.startsWith("/api/reva-os/")) return false
-  const userId = await requireUser(req, env)
-  if (!userId) {
+  const user = await requireAuthUser(req, env)
+  if (!user) {
     json(res, 401, { ok: false, error: "Sign in is required." })
+    return true
+  }
+  if (user.recoverySession) {
+    json(res, 403, { ok: false, error: recoverySessionDeniedMessage() })
+    return true
+  }
+
+  const access = resolveAccess(user.id, loadAccountDirectory())
+  if (access.mode === "denied") {
+    json(res, 403, { ok: false, error: access.reason || "Access denied.", access: publicAccess(access) })
+    return true
+  }
+  if (access.passwordChangeRequired) {
+    json(res, 403, { ok: false, error: "Change the temporary password before continuing.", access: publicAccess(access) })
+    return true
+  }
+  if (!access.products.real_estate_os) {
+    json(res, 403, { ok: false, error: "This account cannot open Real Estate OS.", access: publicAccess(access) })
     return true
   }
 
   if (url === "/api/reva-os/state" && req.method === "GET") {
-    const state = loadOsState()
-    json(res, 200, { ok: true, state, scoped: scoped(state) })
+    json(res, 200, { ok: true, ...projectedPayload(access) })
     return true
   }
 
   if (url === "/api/reva-os/isolate" && req.method === "POST") {
     const body = JSON.parse(await readBody(req) || "{}") as { clientId?: string; recordClientId?: string }
-    const allowed = isolateRecord(loadOsState(), String(body.clientId ?? ""), String(body.recordClientId ?? ""))
+    const clientId = String(body.clientId ?? "")
+    const recordClientId = String(body.recordClientId ?? "")
+    const allowed = clientAllowed(access, clientId) && clientAllowed(access, recordClientId) && isolateRecord(loadOsState(), clientId, recordClientId)
     json(res, allowed ? 200 : 403, { ok: allowed, error: allowed ? null : "Cross-client access rejected." })
     return true
   }
@@ -75,16 +92,67 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
       return true
     }
     const current = loadOsState()
-    if (mismatchedWorkspaceAction(current.selectedClientId, action)) {
-      json(res, 403, { ok: false, error: "Cross-client workspace access rejected.", state: current, scoped: scoped(current) })
+    const authError = authorizeOsAction(current, action, access)
+    if (authError) {
+      json(res, 403, { ok: false, error: authError, ...projectedPayload(access, current) })
       return true
     }
+    if (access.demonstration && mismatchedWorkspaceAction(current.selectedClientId, action)) {
+      json(res, 403, { ok: false, error: "Cross-client workspace access rejected.", ...projectedPayload(access, current) })
+      return true
+    }
+
+    if (access.mode === "account") {
+      const prepared = prepareAccountOsState(current, access)
+      if ((action.type === "setClient" || action.type === "openWorkspace") && access.account) {
+        const directory = loadAccountDirectory()
+        const target = directory.accounts.find((row) => row.id === access.account?.id)
+        if (target) {
+          target.preferences.selectedClientId = action.clientId
+          target.updatedAt = new Date().toISOString()
+          saveAccountDirectory(directory)
+        }
+        json(res, 200, { ok: true, ...projectedPayload({ ...access, account: target ?? access.account }, { ...prepared, selectedClientId: action.clientId }) })
+        return true
+      }
+      if (mismatchedWorkspaceAction(prepared.selectedClientId, action)) {
+        json(res, 403, { ok: false, error: "Cross-client workspace access rejected.", ...projectedPayload(access, current) })
+        return true
+      }
+      const result = applyAction(prepared, action)
+      if (result.error) {
+        json(res, result.error === "Cross-client workspace access rejected." ? 403 : 400, {
+          ok: false,
+          error: result.error,
+          validation: result.validation ?? null,
+          ...projectedPayload(access, current),
+        })
+        return true
+      }
+      saveOsState({
+        ...result.state,
+        selectedClientId: current.selectedClientId,
+        perspective: current.perspective,
+      })
+      json(res, 200, {
+        ok: true,
+        ...projectedPayload(access, {
+          ...result.state,
+          selectedClientId: prepared.selectedClientId,
+          perspective: access.osPerspective ?? result.state.perspective,
+        }),
+        scenario: result.scenario ?? null,
+        validation: result.validation ?? null,
+      })
+      return true
+    }
+
     const result = mutateOsState(action)
     if (result.error) {
-      json(res, result.error === "Cross-client workspace access rejected." ? 403 : 400, { ok: false, error: result.error, validation: result.validation ?? null, state: loadOsState(), scoped: scoped(loadOsState()) })
+      json(res, result.error === "Cross-client workspace access rejected." ? 403 : 400, { ok: false, error: result.error, validation: result.validation ?? null, ...projectedPayload(access, loadOsState()) })
       return true
     }
-    json(res, 200, { ok: true, state: result.state, scoped: scoped(result.state), scenario: result.scenario ?? null, validation: result.validation ?? null })
+    json(res, 200, { ok: true, ...projectedPayload(access, result.state), scenario: result.scenario ?? null, validation: result.validation ?? null })
     return true
   }
 

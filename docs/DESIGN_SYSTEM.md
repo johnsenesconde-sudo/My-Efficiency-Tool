@@ -95,6 +95,12 @@ Do not use status color as decoration. Do not use brand color for status. Always
 
 shadcn `--primary` maps to the active brand so existing buttons inherit it.
 
+## Administrative interfaces
+
+Account Administration uses the same REVA surfaces, borders, and focus treatment. Directory rows must be visibly interactive. Primary actions use the brand button. Linking is a security action. Suspension is destructive. Reactivation is recovery. Labels use readable role and status names.
+
+Forgot Password, Check your inbox, Reset password, Recovery link expired or invalid, and Password reset successful use the same centered REVA auth card, labeled fields, full-width primary buttons, and readable status text. Password fields include confirmation, show/hide, and a live policy checklist.
+
 ## Spacing
 
 Use the 4px scale: 4, 8, 12, 16, 20, 24, 32.
@@ -117,8 +123,9 @@ Use the 4px scale: 4, 8, 12, 16, 20, 24, 32.
 
 ## Navigation
 
-- Floating compact dock for top-level modules: Command Center, Real Estate OS, Email Assistant, Settings
-- Collapsible contextual sidebar for pages inside the active module
+- Floating compact dock for top-level modules authorized for the signed-in role
+- Collapsible contextual sidebar for pages inside the active module, grouped as Operations, Collaboration, Management, and Administration
+- Empty groups and unauthorized items are omitted. Clients do not see locked internal modules.
 - Header: page context, workspace selector in Real Estate OS, theme control, notifications, user profile
 - Narrow screens: floating bottom module dock plus a sheet for contextual pages
 - Real Estate OS destinations live in the sidebar. The previous horizontal tab strip is not used.
