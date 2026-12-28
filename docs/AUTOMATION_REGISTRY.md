@@ -17,7 +17,34 @@ Verified from local exports and the project seed on 21 December 2026. Secrets ar
 | AI Transaction Coordinator | None imported | Not configured |
 | AI Property Research | None imported | Not configured |
 
-Lead Enrichment and Contact Verification is not in the registry.
+## Lead List Enrichment
+
+Preserved versions:
+
+- Original export: `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2.json`. Do not overwrite.
+- Versioned local fix: `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2_1.json`. Import beside V2. Do not activate without owner approval.
+
+V2 contract from the original export:
+
+- Trigger: authenticated POST webhook, path `reva-real-estate-leads/v2`
+- Auth type in the export: `headerAuth`
+- Sticky note header name: `X-REVA-KEY`. Live header acceptance is unverified.
+- Modes: `normalize_only` and `enrich`
+- Enrich requires `public_business_research_authorized: true`
+- Limits: 200 normalize rows, 10 enrich rows, 2 MB
+- JSON `sheets` is the preferred app contract
+- Report includes Base64 CSV, `human_review_required: true`, and `no_outreach_performed: true`
+
+V2.1 local fixes, not live-verified:
+
+- Company-name Firecrawl query quoting
+- Explicit and ambiguous DNC detection
+- Report status when restricted or unresolved rows exist
+- Business-domain identity check before enrichment
+- Excel sheet provenance
+- Distinct Firecrawl timeout, credential, and rate-limit errors
+
+Lead Enrichment and Contact Verification is now registered as Lead List Enrichment V2.
 
 ## Dead Lead Reactivation
 

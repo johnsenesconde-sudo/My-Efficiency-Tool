@@ -6,6 +6,7 @@ import { assignmentFeedback, blockedTaskFeedback, currentTaskCollaboration, docu
 import { actorCanDecideReview, eligibleTaskAssignees, metrics, pendingTaskReviews, visibleNavFor, visibleTaskReviews, workspaceVisiblePendingReviews } from "@/reva-os/engine"
 import { notificationNextAction, notificationStateLabel, relatedNotifications, responsiblePersonName, visibleNotifications } from "@/reva-os/notifications"
 import { hasPermission } from "@/reva-os/permissions"
+import { LeadEnrichmentPanel } from "@/reva-os/lead-enrichment"
 import { OsOverview } from "@/reva-os/os-overview"
 import { OsToolbar } from "@/reva-os/os-toolbar"
 import { FOLDERS } from "@/reva-os/seed"
@@ -170,7 +171,7 @@ export function RealEstateOs({
       {!canAccessPage(navContext, module) && module !== "overview" ? <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">{pageDeniedReason(navContext, module)}</p> : null}
       {module === "overview" && canAccessPage(navContext, "overview") ? <OsOverview state={state} onOpen={setDealId} platformRole={platformRole} /> : null}
       {module === "workspaces" && canAccessPage(navContext, "workspaces") ? <WorkspacesPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
-      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadTable state={state} onOpen={setDealId} /> : null}
+      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} onOpen={setDealId} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} /> : null}
       {module === "acquisitions" && canAccessPage(navContext, "acquisitions") ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} allowConsole={canRunAutomationConsoles(navContext)} /> : null}
       {module === "pipeline" && canAccessPage(navContext, "pipeline") ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
       {module === "underwriting" && canAccessPage(navContext, "underwriting") ? <Underwriting state={state} onOpen={setDealId} /> : null}
@@ -241,6 +242,15 @@ function LeadTable({ state, onOpen }: { state: OsState; onOpen: (id: string) => 
       rows={clientRows(state.leads, state.selectedClientId).map((row) => [row.id, row.dealId, row.address, row.source, row.permission, row.stage])}
       onRow={(index) => onOpen(clientRows(state.leads, state.selectedClientId)[index].dealId)}
     />
+  )
+}
+
+function LeadManagementPanel({ state, onOpen, accessToken, platformRole, allowConnectedTest }: { state: OsState; onOpen: (id: string) => void; accessToken: string; platformRole: string | null; allowConnectedTest: boolean }) {
+  return (
+    <div className="grid gap-4">
+      <LeadTable state={state} onOpen={onOpen} />
+      <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole={platformRole} allowConnectedTest={allowConnectedTest} />
+    </div>
   )
 }
 
@@ -673,6 +683,7 @@ function AutomationsPanel({ state, accessToken, allowConsoles, vaTools }: { stat
           {state.automationMode === "connected_test" ? <p className="text-sm text-[var(--ink-soft)]">Connected Test uses the existing authenticated Dead Lead and Acquisitions consoles. A successful HTTP response is not a passed workflow test.</p> : <p className="text-sm text-[var(--ink-soft)]">Mock mode keeps these consoles available for local inspection. Placeholder automations cannot be run.</p>}
           <DeadLeadLab accessToken={accessToken} projectId="dead-lead-reactivation" onRun={() => undefined} />
           <AcquisitionsLab accessToken={accessToken} projectId="acquisitions-call-analyst" onRun={() => undefined} />
+          <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole="super_admin" allowConnectedTest />
         </>
       ) : (
         <p className="text-sm text-[var(--ink-soft)]">This view shows authorized operational status only. Testing tools, credentials, integrations, and global execution logs are not available here.</p>

@@ -31,6 +31,7 @@ Current automated tests:
 - `tests/reva-os-notifications.test.ts`
 - `tests/reva-os-readiness.test.ts`
 - `tests/reva-os-uat.test.ts`
+- `tests/lead-enrichment.test.ts`
 
 On 22 December 2026, after the Client Workspaces UAT audit, `npm test` passed 45 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded.
 
@@ -79,6 +80,10 @@ Later the same day, a local recovery test path was added so the recovery screens
 Later the same day, local recovery was allowed to apply a new password to the three designated test accounts only. `npm test` passed 232 tests. Super Admin remains protected. The agent did not submit a live designated-account password change.
 
 Later the same day, password recovery security hardening removed unauthenticated password changes. `npm test` passed 235 tests. Direct unauthenticated requests to `POST /api/accounts/local-recovery-password` returned 401. The agent browser completed the labeled recovery simulation. No recovery email was sent and no password was changed.
+
+On 28 December 2026, Lead List Enrichment tests were added. `npm test` passed 244 tests. Mock normalize, DNC, Excel provenance, permission, and report-validation checks passed. Live n8n was not called for a paid enrichment run.
+
+On 28 December 2026, after owner approval, a live Super Admin Auth user was created for `robert.mendoza@revaglobal.com` and linked locally. Password sign-in succeeded. `/api/accounts/me` returned Super Admin with `passwordChangeRequired: true`. The agent browser showed **Change your temporary password**. The password was not changed and was not stored. `owner-super-admin` remained unchanged. Signed-in Super Admin workspace UI was not verified because the temporary password must be changed first. No code change was made, so `npm test` was not rerun for this provisioning pass.
 
 ### Recovery simulation, no email sent
 

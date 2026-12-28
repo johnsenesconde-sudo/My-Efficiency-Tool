@@ -6,20 +6,22 @@ Copy everything below this line into a new ChatGPT session. It contains no secre
 
 You are continuing work on the Efficiency Tool / REVA Real Estate OS project. Read this entire handoff before proposing changes. Do not invent APIs, tables, credentials, webhook results, or test outcomes. If a fact is marked unverified, keep it unverified. If a document conflicts with current source code or a verified test, the source code and verified test win.
 
-This pack was updated on 23 December 2026 after password recovery security hardening. Previous packs are stale where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
+This pack was updated on 28 December 2026 after Lead List Enrichment local integration. Previous packs are stale where they said Lead Enrichment was not registered, where they said the suite was 235 tests, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
 
 Current facts:
 
-- Automated suite: 235 tests, reconfirmed on this hardening pass
+- Automated suite: 244 tests after Lead List Enrichment
+- Lead List Enrichment Mock mode is local. Connected Test and live n8n are unverified. V2.1 was not imported or activated.
 - `npm run lint` completed with existing warnings
 - `npm run build` succeeded on this handoff pass
 - Local account store: `.data/reva-accounts.json`
 - Super Admin bootstrap: complete
-- Live directory: 10 accounts, 4 linked Auth users, 6 unlinked synthetic accounts
-- Owner approved the live Supabase project for three designated test accounts only
-- Those three Auth users were created and linked
+- Live directory: 11 accounts, 5 linked Auth users, 6 unlinked synthetic accounts
+- Owner approved the live Supabase project for three designated test accounts, then later approved one additional Super Admin Auth user
+- Those three test Auth users were created and linked
+- Super Admin `super-admin-robert-mendoza` / `robert.mendoza@revaglobal.com` was created and linked on 28 December 2026. First sign-in must change the temporary password. The password is not stored
 - Passwords are not stored in this pack, docs, or the account JSON
-- Super Admin was not changed
+- Original Super Admin `owner-super-admin` was not changed
 - The owner confirmed that CSM, VA, and Client test accounts can sign in
 - Audit records show a later local recovery password update for CSM Test Account `sim-csm` at `2026-12-23T22:38:54.166Z`. The previous CSM password should be treated as stale. The new password is not stored and must not be invented
 - VA and Client test-account passwords were not changed by that local recovery event
@@ -83,7 +85,7 @@ Do not do any of the following without explicit user approval:
 - Trigger a live inbox scan or other live automation
 - Send communications, initiate calls, or modify CRM records
 - Apply `supabase/migrations/20261223160000_account_access.sql`
-- Create any live Auth user other than the three designated test accounts
+- Create any live Auth user other than the three designated test accounts, unless the owner explicitly approves another named account
 - Modify the Super Admin account `owner-super-admin` / `johnsen.esconde@revaglobal.com`
 - Reset `.data/reva-os.json` or `.data/reva-accounts.json`
 - Undo Super Admin bootstrap
@@ -198,6 +200,16 @@ Protected Super Admin:
 - Workspaces: PurchRock, Northline, Cedar Demo
 - Linked: yes
 - Do not change id, Auth user id, email, password, role, permissions, memberships, or status
+
+Additional Super Admin created on 28 December 2026 after owner approval:
+
+- Account id: `super-admin-robert-mendoza`
+- Email: `robert.mendoza@revaglobal.com`
+- Role: Super Admin
+- Status: Active
+- Linked: yes
+- First sign-in must change the temporary password
+- Password was not stored
 
 Designated test accounts, live snapshot 23 December 2026:
 

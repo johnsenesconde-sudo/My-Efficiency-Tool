@@ -49,5 +49,14 @@ export function migrateOsState(input: OsState): OsState {
     workspaceConfigs,
     configVersions: Array.isArray(input.configVersions) ? input.configVersions : [],
     configs: input.configs ?? seeded.configs,
+    automations: mergeAutomations(input.automations, seeded.automations),
   }
+}
+
+function mergeAutomations(current: OsState["automations"] | undefined, seeded: OsState["automations"]) {
+  const rows = Array.isArray(current) ? [...current] : [...seeded]
+  for (const card of seeded) {
+    if (!rows.some((row) => row.id === card.id)) rows.push(card)
+  }
+  return rows
 }

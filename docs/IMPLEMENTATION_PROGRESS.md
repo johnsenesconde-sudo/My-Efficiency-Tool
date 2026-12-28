@@ -1,6 +1,6 @@
 # Real Estate OS implementation progress
 
-Last updated: 23 December 2026. Local account administration and account-mode workspace filtering were added. Signed-in UI remains unverified.
+Last updated: 28 December 2026. Lead List Enrichment was added under Lead Management and AI Automation Center. Signed-in UI remains unverified.
 
 Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.md`. Notification timing, reminder, and escalation execution was implemented in the sandbox engine. Workspace readiness now lists every missing required onboarding item from persisted configuration. SOP text-file upload, submit-from-Published versioning, and deal-drawer migrate UI were added in the later re-audit. Signed-in UI remains unverified.
 

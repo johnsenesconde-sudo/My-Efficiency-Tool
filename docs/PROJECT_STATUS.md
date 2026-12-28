@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 23 December 2026, password recovery security hardening.
+Last verified: 28 December 2026, Lead List Enrichment local integration.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -52,6 +52,8 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Forgot Password and account recovery: Sign in can start Supabase Auth recovery, show a generic inbox confirmation, open Reset password only for a recovery session, enforce the existing password policy, and return the user to Sign in after success. Recovery does not change roles, memberships, or Super Admin. `npm test` passed 230 tests. Mocked recovery tests did not send mail. Signed-in recovery and real email delivery were not verified.
 - Local recovery test: Forgot password can start a local-only recovery walkthrough that does not send email. After owner approval, that path can apply a new password to the three designated test accounts only. Super Admin cannot be changed. `npm test` passed 232 tests. The agent did not submit a live designated-account password change.
 - Password recovery security hardening: unauthenticated `POST /api/accounts/local-recovery-password` now denies password changes. Recovery simulation does not send email or change Auth passwords. Designated test-account resets stay in Super Admin Test Accounts. Recovery sessions cannot read private operational data. `npm test` passed 235 tests.
+- Owner-approved Super Admin: on 28 December 2026 the owner approved one additional live Auth user for `robert.mendoza@revaglobal.com`. Local account `super-admin-robert-mendoza` was created as Super Admin, linked by the provider-returned Auth user id, and required to change the temporary password on first sign-in. The existing Super Admin `owner-super-admin` was not changed. No invitation or recovery email was sent. The password was shown once and was not stored.
+- Lead List Enrichment: Lead Management and AI Automation Center share `/api/lead-enrichment/` execution records. Mock mode runs locally. Connected Test is wired to `reva-real-estate-leads/v2` and is not live-verified. Original V2 export was preserved. V2.1 is a local import candidate and was not activated.
 
 ## Client Workspaces UAT
 
@@ -74,6 +76,26 @@ Failed or missing core requirements:
 - Lead Management does not consume published business rules.
 
 Later the same day, a Client Workspaces re-audit repaired CW-UAT-17, CW-UAT-27, and CW-UAT-29 in the sandbox. Overall UAT remains FAIL because signed-in UI is blocked and production isolation is not implemented.
+
+## Verified on 28 December 2026, Lead List Enrichment
+
+- `npm test` passed 244 tests. `npm run lint` completed with existing warnings plus new Lead Enrichment effect warnings. `npm run build` succeeded.
+- Original workflow kept at `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2.json`. V2.1 was written beside it and left inactive.
+- Mock normalize, DNC, duplicate, Excel provenance, permission, and report-validation tests passed.
+- Live n8n import, activation, credential check, and Connected Test report were not performed.
+- Signed-in Lead Enrichment UI was not verified in the agent browser.
+
+## Verified on 28 December 2026
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- `robert.mendoza@revaglobal.com` was absent from the local directory and from the live Auth user list before provisioning.
+- A live Auth user was created with email confirmation and linked to local Super Admin `super-admin-robert-mendoza`. Auth user id `dcd8a36e-28ac-453c-b72d-6a99750927ce`.
+- Password sign-in succeeded. `/api/accounts/me` returned account mode, Super Admin, and `passwordChangeRequired: true`.
+- The agent browser signed in and showed **Change your temporary password**. The password was not changed. The verification session was then cleared and the page returned to Sign in.
+- `/api/accounts/directory` and `/api/reva-os/state` returned 403 until the temporary password is changed. Unauthenticated `/api/accounts/me` returned 401.
+- `owner-super-admin` remained `johnsen.esconde@revaglobal.com`, linked, active, and unchanged. `.data/reva-accounts.json` now has 11 accounts, 5 linked Auth users, and `bootstrapComplete` true.
+- `.data/reva-os.json` SHA-256 stayed `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`.
+- No invitation email, recovery email, SQL, deploy, commit, or push was performed. Signed-in Super Admin workspace UI remains unverified until the temporary password is changed.
 
 ## Verified on 23 December 2026
 

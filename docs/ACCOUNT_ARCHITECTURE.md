@@ -1,6 +1,6 @@
 # Account architecture
 
-Last updated: 23 December 2026, password recovery security hardening.
+Last updated: 28 December 2026, owner-approved Super Admin provisioning.
 
 This document describes the local account, authentication, and access-management work. Live Supabase Auth settings were not changed. The proposed SQL in `supabase/migrations/20261223160000_account_access.sql` was not applied.
 
@@ -24,7 +24,7 @@ Account records live in `.data/reva-accounts.json`. That file is separate from t
 
 The directory stores profiles, platform roles, workspace memberships, invitations, permission overrides, team-member requests, audit events, and `bootstrapComplete`.
 
-Live snapshot on 23 December 2026 after designated test-account provisioning: 10 accounts, 4 linked Auth users, 6 unlinked synthetic accounts, `bootstrapComplete: true`. The linked accounts are Super Admin plus the three designated test accounts.
+Live snapshot on 28 December 2026 after owner-approved Super Admin provisioning: 11 accounts, 5 linked Auth users, 6 unlinked synthetic accounts, `bootstrapComplete: true`. The linked accounts are `owner-super-admin`, `super-admin-robert-mendoza`, and the three designated test accounts. The existing owner Super Admin was not changed.
 
 ## Access modes
 
@@ -67,14 +67,27 @@ Required server-only names for later password resets:
 - `ACCOUNT_PROVISIONING_APPROVED=true`
 - `ACCOUNT_LIVE_PROJECT_TEST_ACCOUNTS_APPROVED=true` for the live-project path
 
-A separate sandbox project can still use `SUPABASE_TEST_URL` when that URL differs from the live project. The Super Admin identity must not be changed.
+A separate sandbox project can still use `SUPABASE_TEST_URL` when that URL differs from the live project. The original Super Admin identity `owner-super-admin` / `johnsen.esconde@revaglobal.com` must not be changed.
+
+On 28 December 2026 the owner approved one additional live Auth user and Super Admin account:
+
+- Display name: Robert Mendoza
+- Email: `robert.mendoza@revaglobal.com`
+- Local account id: `super-admin-robert-mendoza`
+- Role: Super Admin
+- Status: Active
+- Workspaces: PurchRock, Northline, Cedar Demo
+- Linked: yes
+- Password status: temporary; first sign-in must change the password
+
+That approval applied to this one account. Broader live provisioning remains unapproved. The temporary password was not stored.
 
 
 Application access enforcement can deny expired, revoked, suspended, or password-change-pending accounts. That is not the same as verified provider session revocation.
 
 ## What is not production-ready
 
-- Broader live account provisioning beyond the three designated test accounts
+- Broader live account provisioning beyond the three designated test accounts and the one owner-approved Super Admin added on 28 December 2026
 - Applied RLS policies
 - Administrator MFA enforcement
 - Signed-in end-to-end account testing in the agent browser

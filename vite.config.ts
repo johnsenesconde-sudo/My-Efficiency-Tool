@@ -5,12 +5,13 @@ import { defineConfig, loadEnv } from "vite"
 import { accountPlugin } from "./server/account-plugin.ts"
 import { acquisitionsPlugin } from "./server/acquisitions-plugin.ts"
 import { deadLeadPlugin } from "./server/dead-lead-plugin.ts"
+import { leadEnrichmentPlugin } from "./server/lead-enrichment-plugin.ts"
 import { revaOsPlugin } from "./server/reva-os-plugin.ts"
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
   return {
-    plugins: [react(), tailwindcss(), deadLeadPlugin(env), acquisitionsPlugin(env), revaOsPlugin(env), accountPlugin(env)],
+    plugins: [react(), tailwindcss(), deadLeadPlugin(env), acquisitionsPlugin(env), leadEnrichmentPlugin(env), revaOsPlugin(env), accountPlugin(env)],
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "./src"),

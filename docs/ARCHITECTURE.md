@@ -78,6 +78,23 @@ Browser → Supabase tables for mail rows, and `sync-start` for Sync Inbox. Thos
 
 `supabase/migrations/20261217160000_efficiency_n8n.sql` and local Edge Functions use names such as `owner_id`, `gmail_thread_id`, `heartbeat_at`, and `completed_at`. Earlier live probes found different live column names. Re-inspect the live schema before any deploy or SQL change.
 
+### Lead List Enrichment
+
+1. Browser sends the user access token to `/api/lead-enrichment/` routes.
+2. Vite middleware verifies the token, rejects recovery sessions, and checks workspace membership.
+3. Preview parses CSV or multi-sheet XLSX on the server. The backend then sends a JSON `sheets` payload.
+4. Mock mode runs the local V2.1 normalize contract. Connected Test POSTs to the approved n8n path `reva-real-estate-leads/v2`.
+5. The backend adds `X-REVA-KEY` from `N8N_LEAD_ENRICHMENT_KEY`. The browser never receives that secret.
+6. A run is accepted only after schema version, request ID, review gates, and CSV payload validation.
+7. Decoded CSV files are stored under `.data/lead-enrichment/` by workspace.
+
+Approved Lead Enrichment URLs are built from `N8N_BASE_URL`:
+
+- Production: `/webhook/reva-real-estate-leads/v2`
+- Editor test: `/webhook-test/reva-real-estate-leads/v2`
+
+The server chooses the URL from `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE`. The browser cannot supply a webhook URL.
+
 ### Real Estate OS
 
 Role-based navigation is defined in `src/accounts/navigation.ts`. The shell reads that registry for module and page visibility, grouped labels, and hash routes such as `#/reva/overview`. Direct hash navigation to a restricted page is denied in the UI. Account-mode `GET /api/reva-os/state` projects authorized workspaces and then removes unauthorized automation, integration, internal-note, and notification-link data. Restricted sandbox and integration actions are rejected by `authorizeOsAction`. Signed-in users can open Real Estate OS from the top navigation. The browser calls `/api/reva-os/state` and `/api/reva-os/action` with the existing access token. Vite middleware verifies that token, then reads or writes `.data/reva-os.json`. Records are fictional and listed by client workspace. The Client / VA / CSM switcher changes sandbox perspective only. Client Workspaces stores each client's configuration in that same local file. Workspace config actions are bound to `selectedClientId` and sandbox membership. A crafted `action.clientId` is rejected. The permissions matrix is evaluated from the active configuration. Deal stage changes use `src/reva-os/workflow.ts` and the deal's published `workflowVersion` snapshot. Unpublished draft workflow changes do not apply to existing operational deals. Notification timing uses `src/reva-os/notifications.ts` and the applicable published notification rules, including business hours, timezone, reminder interval, and supported escalation text. Draft notification rules do not override a published snapshot. `advanceTime` and `evaluateNotifications` evaluate due reminders from the simulated clock. That is sandbox evaluation, not a production scheduler. Legacy approval escalations still use `configs.escalationHours`. These are local sandbox controls, not production authorization. Workspace readiness is calculated from persisted configuration by `src/reva-os/workspace-readiness.ts`. Submit and publish still run `validateWorkspaceConfig` on the server and now return every remaining error. Other Real Estate OS tabs have not been redesigned to consume every configuration section yet. SOP Library accepts local `.txt` / `.md` uploads stored as untrusted text. Submit for review requires Draft. The deal drawer exposes CSM workflow migration. Account mode filters Real Estate OS responses to authorized workspaces and disables perspective switching. Demonstration mode remains labeled until Super Admin bootstrap. Client Workspaces UAT on 22 December 2026 is in `docs/CLIENT_WORKSPACES_UAT.md` and remains FAIL. Account details are in `docs/ACCOUNT_ARCHITECTURE.md`.

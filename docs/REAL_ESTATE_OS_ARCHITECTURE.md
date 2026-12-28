@@ -62,6 +62,7 @@ Pipeline, Overview, and deal details use these helpers. Client Workspaces uses `
 - No email, SMS, calls, contract execution, or CRM writes
 - Mock automation does not call n8n
 - Connected tests reuse existing authenticated backend routes
+- Lead List Enrichment stores workspace-scoped runs in `.data/lead-enrichment/`. Approved handoff prepares Lead Management and Dead Lead records only after review, permission, and a human decision. It does not send outreach.
 - Five9 remains not connected unless a live authorized event is verified
 - Integration records store mock, disconnected, or authorized-test state only. They do not store credentials.
 - SOP text is stored as untrusted content and rendered in a `<pre>` block. Local `.txt` / `.md` upload is implemented. Uploaded contents are never executed. The SOP assistant is a local mock that writes draft proposals only.

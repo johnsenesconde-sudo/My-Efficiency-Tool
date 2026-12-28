@@ -2,7 +2,7 @@
 
 Do not treat any email address as automatically entitled to Super Admin access.
 
-Live bootstrap is complete. `.data/reva-accounts.json` currently has `bootstrapComplete: true` and one linked Super Admin account, `owner-super-admin`.
+Live bootstrap is complete. `.data/reva-accounts.json` currently has `bootstrapComplete: true`. The first linked Super Admin remains `owner-super-admin`. A second Super Admin, `super-admin-robert-mendoza`, was added later after explicit owner approval. Do not treat an email address as Super Admin proof.
 
 ## Where setup lives
 
@@ -21,6 +21,8 @@ A typed email or arbitrary user id is not proof of identity.
 ## Current live result
 
 The owner completed first Super Admin setup on 23 December 2026. Synthetic personas were not migrated. Do not reset the account store or undo that setup unless the owner asks for rollback.
+
+On 28 December 2026 the owner approved a second Super Admin for `robert.mendoza@revaglobal.com`. That account is linked by Auth user id and must change its temporary password on first sign-in. The original Super Admin was not modified.
 
 ## Rollback
 
