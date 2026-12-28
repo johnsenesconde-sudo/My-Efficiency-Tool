@@ -10,6 +10,8 @@ import { TasksWorkspace } from "@/reva-os/tasks-workspace"
 import { notificationBelongsToActor, notificationNextAction, notificationStateLabel, relatedNotifications, responsiblePersonName, visibleNotifications } from "@/reva-os/notifications"
 import { hasPermission } from "@/reva-os/permissions"
 import { LeadEnrichmentPanel } from "@/reva-os/lead-enrichment"
+import { LeadGenerationCenter } from "@/reva-os/lead-generation"
+import { LeadsWorkspace } from "@/reva-os/leads-workspace"
 import { OsOverview } from "@/reva-os/os-overview"
 import { OsToolbar } from "@/reva-os/os-toolbar"
 import { FOLDERS } from "@/reva-os/seed"
@@ -180,7 +182,8 @@ export function RealEstateOs({
       {!canAccessPage(navContext, module) && module !== "overview" ? <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">{pageDeniedReason(navContext, module)}</p> : null}
       {module === "overview" && canAccessPage(navContext, "overview") ? <OsOverview state={state} onOpen={setDealId} platformRole={platformRole} /> : null}
       {module === "workspaces" && canAccessPage(navContext, "workspaces") ? <WorkspacesPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
-      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} onOpen={setDealId} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
+      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
+      {module === "generation" && canAccessPage(navContext, "generation") ? <LeadGenerationCenter key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
       {module === "acquisitions" && canAccessPage(navContext, "acquisitions") ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} allowConsole={canRunAutomationConsoles(navContext)} /> : null}
       {module === "pipeline" && canAccessPage(navContext, "pipeline") ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
       {module === "underwriting" && canAccessPage(navContext, "underwriting") ? <Underwriting state={state} onOpen={setDealId} /> : null}
@@ -257,10 +260,10 @@ function LeadTable({ state, onOpen }: { state: OsState; onOpen: (id: string) => 
   )
 }
 
-function LeadManagementPanel({ state, onOpen, accessToken, platformRole, allowConnectedTest, onImported }: { state: OsState; onOpen: (id: string) => void; accessToken: string; platformRole: string | null; allowConnectedTest: boolean; onImported: () => void }) {
+function LeadManagementPanel({ state, run, accessToken, platformRole, allowConnectedTest, onImported }: { state: OsState; run: RunAction; accessToken: string; platformRole: string | null; allowConnectedTest: boolean; onImported: () => void }) {
   return (
     <div className="grid gap-4">
-      <LeadTable state={state} onOpen={onOpen} />
+      <LeadsWorkspace state={state} run={run} />
       <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole={platformRole} allowConnectedTest={allowConnectedTest} onImported={onImported} />
     </div>
   )

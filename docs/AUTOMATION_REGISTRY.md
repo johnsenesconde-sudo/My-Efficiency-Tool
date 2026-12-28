@@ -17,6 +17,10 @@ Verified from local exports and the project seed on 21 December 2026. Secrets ar
 | AI Transaction Coordinator | None imported | Not configured |
 | AI Property Research | None imported | Not configured |
 
+## Lead Generation Center V1
+
+Local mock discovery only. No remote workflow was imported, activated, or overwritten. Synthetic dataset and CSV intake run inside the authenticated Real Estate OS action handler. External calls in Mock mode: 0.
+
 ## Lead List Enrichment
 
 Preserved versions:
@@ -48,6 +52,8 @@ V2.1 local fixes, not live-verified:
 Lead Enrichment and Contact Verification is now registered as Lead List Enrichment V2.
 
 On 28 December 2026, local Mock classification was updated so Contact Permission `Unknown` is not treated as ambiguous DNC. The V2.1 export still contains the older consent check. Connected Test remains blocked while POST `reva-real-estate-leads/v2` is unregistered.
+
+The later 28 December 2026 roadmap audit did not send a new live webhook request. Connected Test readiness remains unverified beyond the earlier 404 result. Approved enrichment handoff can append Lead Management rows. A shared address is now flagged for review and no longer skips the new lead.
 
 ## Dead Lead Reactivation
 

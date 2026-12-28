@@ -6,11 +6,15 @@ Copy everything below this line into a new ChatGPT session. It contains no secre
 
 You are continuing work on the Efficiency Tool / REVA Real Estate OS project. Read this entire handoff before proposing changes. Do not invent APIs, tables, credentials, webhook results, or test outcomes. If a fact is marked unverified, keep it unverified. If a document conflicts with current source code or a verified test, the source code and verified test win.
 
-This pack was updated on 28 December 2026 after the Tasks and Collaboration UI redesign. Previous packs are stale where they said the suite was 268, 260, 249, 248 or 246 tests, where they said tasks and notifications still used only sandbox role personas, where they said the Real Estate OS hash was `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A` or `CCFF6B5C2BB3F26864238696CB3E81BE4A77306A22508B9488FC171DFE7FBB6D`, where they said notifications were 37 or 45, where they said Lead Enrichment Mock treated Contact Permission Unknown as ambiguous DNC, where they said re-submitting a lead list had no confirmation control, where they said Lead Enrichment was not registered, where they said the suite was 244 tests, where they said approved handoff only prepared flags, where they said `N8N_LEAD_ENRICHMENT_KEY` was missing, where they said HEAD was `f29efa6`, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
+This pack was updated on 28 December 2026 after Lead Generation Center V1. Previous packs are stale where they said the suite was 275, 268, 260, 249, 248 or 246 tests, where they said Lead Management had no create or search controls, where they said enrichment handoff skipped an existing address, where they said tasks and notifications still used only sandbox role personas, where they said the Real Estate OS hash was `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A` or `CCFF6B5C2BB3F26864238696CB3E81BE4A77306A22508B9488FC171DFE7FBB6D`, where they said notifications were 37 or 45, where they said Lead Enrichment Mock treated Contact Permission Unknown as ambiguous DNC, where they said re-submitting a lead list had no confirmation control, where they said Lead Enrichment was not registered, where they said the suite was 244 tests, where they said approved handoff only prepared flags, where they said `N8N_LEAD_ENRICHMENT_KEY` was missing, where they said HEAD was `f29efa6`, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
 
 Current facts:
 
-- Automated suite: 275 tests after the Tasks and Collaboration UI redesign
+- Automated suite: 284 tests after Lead Generation Center V1
+- Live tracker: `docs/PRODUCT_DEVELOPMENT_ROADMAP.md`. Phase 0 is MANUAL UAT PENDING. Lead Generation Center V1 and the Lead Management foundation are AUTOMATED TESTED / MANUAL UAT PENDING.
+- Lead Management now supports create, search, filter, assignment, and a details drawer. Convert-to-deal is still unimplemented. Live leads remain `L-PR-001` through `L-PR-006` and `L-NL-001`.
+- Enrichment handoff now keeps a new lead when the address already exists and flags a shared-address review. Records are not merged.
+- Architecture: `docs/LEAD_GENERATION_ARCHITECTURE.md`. Manual UAT: `docs/LEAD_GENERATION_UAT.md`.
 - `npm run lint` completed with existing warnings
 - `npm run build` succeeded after the Tasks and Collaboration UI redesign
 - Tasks and Collaboration now shows one compact row per workspace task ID. Review details, comments, and history live in a details drawer. The old duplicated Task Review list and expanded task cards were removed from that page.
@@ -554,7 +558,8 @@ The owner confirmed the three designated test accounts can sign in. Forgot Passw
 8. After approval, configure hosted Supabase recovery redirects for the local Efficiency URL. Do not use `example.test` addresses for real mail. Do not send recovery mail until an owner-approved mailbox is named.
 9. After that mailbox test, confirm the recovered account still has the same role and workspaces, and that Super Admin was not changed.
 10. Complete the signed-in account-identity checklist in `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`. Engine mapping is in place. Do not mark signed-in UAT passed without evidence.
-11. Decide whether Lead Management should consume published business rules and gain create/search/assign/qualify actions.
+11. Review `docs/PRODUCT_DEVELOPMENT_ROADMAP.md` and approve or revise the Phase 1 Lead Management V2 plan. Do not implement Phase 1 until that approval.
+12. Complete Phase 0 signed-in UAT. Do not close findings without evidence.
 
 Do not invent credentials. Do not print passwords. Do not create more Auth users. Do not modify Super Admin.
 
@@ -566,6 +571,7 @@ Do not invent credentials. Do not print passwords. Do not create more Auth users
 - Signed-in confirmation of account-to-person mapping is outstanding. Engine mapping is implemented. `sim-multi` on PurchRock remains ambiguous until a Super Admin records an explicit mapping
 - Signed-in confirmation of the CSM revision UI repair is outstanding. Engine tests passed. The agent browser showed Sign in
 - Signed-in confirmation of the redesigned Tasks and Collaboration page is outstanding. Automated workspace tests passed. The agent browser showed Sign in
+- Lead Generation Center V1 is implemented locally and waiting for signed-in UAT. Convert-to-deal remains unimplemented.
 - Applied RLS, MFA, and production multi-tenant authorization are not done
 - Proposed account SQL was not applied
 - Live n8n Dead Lead / Acquisitions passes remain unverified

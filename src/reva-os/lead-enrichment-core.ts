@@ -1,3 +1,6 @@
+import { completeLead } from "./lead-model.ts"
+import type { Lead } from "./types.ts"
+
 export const LEAD_ENRICHMENT_SCHEMA = "2.1"
 export const MAX_FILE_BYTES = 2 * 1024 * 1024
 export const NORMALIZE_ROW_LIMIT = 200
@@ -489,31 +492,22 @@ export function canHandoff(row: EnrichmentRow) {
     && !row.flags.includes("contact_restricted_no_search")
 }
 
-export type LeadManagementRecord = {
-  id: string
-  clientId: string
-  dealId: string
-  address: string
-  seller: string
-  source: string
-  permission: "approved" | "unknown" | "denied"
-  qualified: boolean
-  stage: string
-}
+export type LeadManagementRecord = Lead
 
 function normalizeAddress(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 }
 
 export function appendApprovedLeads(
-  existing: LeadManagementRecord[],
+  existing: Array<Partial<Lead> & Pick<Lead, "id" | "clientId" | "address" | "seller" | "source">>,
   clientId: string,
   runId: string,
   rows: EnrichmentRow[],
 ) {
-  const leads = existing.map((row) => ({ ...row }))
-  const added: LeadManagementRecord[] = []
+  const leads = existing.map((row) => completeLead(row))
+  const added: Lead[] = []
   const skipped: { row_id: string; reason: string }[] = []
+  const duplicateCandidates: { row_id: string; existingLeadId: string; reason: string }[] = []
   for (const row of rows) {
     if (row.review.decision !== "approved") {
       skipped.push({ row_id: row.row_id, reason: "not_approved" })
@@ -534,11 +528,13 @@ export function appendApprovedLeads(
       continue
     }
     const address = row.lead.property_address || row.original.address
-    if (address && leads.some((lead) => lead.clientId === clientId && normalizeAddress(lead.address) === normalizeAddress(address))) {
-      skipped.push({ row_id: row.row_id, reason: "existing_address" })
-      continue
+    const addressMatch = address
+      ? leads.find((lead) => lead.clientId === clientId && normalizeAddress(lead.address) === normalizeAddress(address))
+      : undefined
+    if (addressMatch) {
+      duplicateCandidates.push({ row_id: row.row_id, existingLeadId: addressMatch.id, reason: "shared_address_review" })
     }
-    const record: LeadManagementRecord = {
+    const record = completeLead({
       id,
       clientId,
       dealId: "",
@@ -548,9 +544,16 @@ export function appendApprovedLeads(
       permission: "approved",
       qualified: false,
       stage: "New Lead",
-    }
+      reviewStatus: addressMatch ? "pending" : "approved",
+      provenance: {
+        sourceType: "lead-enrichment",
+        sourceId: runId,
+        originalRecordId: row.row_id,
+        importedAt: new Date().toISOString(),
+      },
+    })
     leads.push(record)
     added.push(record)
   }
-  return { leads, added, skipped, outreachAllowed: false as const }
+  return { leads, added, skipped, duplicateCandidates, outreachAllowed: false as const }
 }

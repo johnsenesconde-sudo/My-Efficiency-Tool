@@ -32,6 +32,7 @@ export const REVA_PAGES = [
   { id: "overview", label: "Overview" },
   { id: "workspaces", label: "Client Workspaces" },
   { id: "leads", label: "Lead Management" },
+  { id: "generation", label: "Lead Generation Center" },
   { id: "acquisitions", label: "Acquisitions" },
   { id: "pipeline", label: "Deal Pipeline" },
   { id: "underwriting", label: "Underwriting" },

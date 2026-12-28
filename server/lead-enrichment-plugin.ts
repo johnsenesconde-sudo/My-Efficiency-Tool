@@ -35,6 +35,7 @@ import {
   writeCsv,
   type LeadEnrichmentRun,
 } from "./lead-enrichment-store.ts"
+import { migrateOsState } from "../src/reva-os/migrate.ts"
 import { loadOsState, saveOsState } from "./reva-os-store.ts"
 import { readXlsxSheets } from "./xlsx-read.ts"
 
@@ -374,7 +375,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
       const imported = appendApprovedLeads(state.leads, clientId, run.id, run.report.results)
       if (imported.added.length) {
         state.leads = imported.leads
-        saveOsState(state)
+        saveOsState(migrateOsState(state))
       }
       const addedIds = new Set(imported.added.map((lead) => lead.id))
       run.report.results = run.report.results.map((row) => {

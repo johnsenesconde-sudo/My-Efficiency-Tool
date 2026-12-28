@@ -1,3 +1,4 @@
+import { migrateLeadFoundation } from "./lead-model.ts"
 import { seedOsState } from "./seed.ts"
 import type { Client, Deal, OsState, Person, TeamRole } from "./types.ts"
 import { workspaceConfigFor } from "./workspace-defaults.ts"
@@ -38,7 +39,7 @@ export function migrateOsState(input: OsState): OsState {
     if (!client) return config
     return { ...config, profile: { ...config.profile, workspaceCode: client.code, companyName: config.profile.companyName || client.name } }
   })
-  return {
+  return migrateLeadFoundation({
     ...seeded,
     ...input,
     version: 2,
@@ -50,7 +51,7 @@ export function migrateOsState(input: OsState): OsState {
     configVersions: Array.isArray(input.configVersions) ? input.configVersions : [],
     configs: input.configs ?? seeded.configs,
     automations: mergeAutomations(input.automations, seeded.automations),
-  }
+  })
 }
 
 function mergeAutomations(current: OsState["automations"] | undefined, seeded: OsState["automations"]) {

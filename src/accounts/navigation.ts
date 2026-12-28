@@ -18,6 +18,7 @@ export const REVA_PAGE_IDS = [
   "overview",
   "workspaces",
   "leads",
+  "generation",
   "acquisitions",
   "pipeline",
   "underwriting",
@@ -150,7 +151,7 @@ export function canAccessPage(ctx: NavigationContext, pageId: string) {
   if (pageId === "tasks") return areaGranted(ctx, "tasks")
   if (pageId === "approvals") return role !== "va" && areaGranted(ctx, "approvals")
   if (pageId === "documents") return areaGranted(ctx, "documents")
-  if (pageId === "leads" || pageId === "pipeline") return areaGranted(ctx, "records") && vaOperationalAllowed(ctx, pageId)
+  if (pageId === "leads" || pageId === "generation" || pageId === "pipeline") return areaGranted(ctx, "records") && vaOperationalAllowed(ctx, pageId)
   if (pageId === "acquisitions" || pageId === "underwriting") return areaGranted(ctx, "records") && vaOperationalAllowed(ctx, pageId)
   if (pageId === "transactions") return areaGranted(ctx, "records") && vaOperationalAllowed(ctx, pageId)
   return false
@@ -160,7 +161,7 @@ function vaOperationalAllowed(ctx: NavigationContext, pageId: RevaPageId) {
   const role = effectivePlatformRole(ctx)
   if (role !== "va") return true
   const teamRole = actingTeamRole(ctx)
-  if (teamRole === "acquisition_specialist") return ["leads", "acquisitions", "pipeline", "underwriting"].includes(pageId)
+  if (teamRole === "acquisition_specialist") return ["leads", "generation", "acquisitions", "pipeline", "underwriting"].includes(pageId)
   if (teamRole === "transaction_coordinator") return ["pipeline", "transactions"].includes(pageId)
   return false
 }
@@ -182,6 +183,7 @@ export function pageLabel(ctx: NavigationContext, pageId: string) {
   const labels: Record<string, string> = {
     overview: "Overview",
     leads: "Lead Management",
+    generation: "Lead Generation Center",
     acquisitions: "Acquisitions",
     pipeline: "Deal Pipeline",
     underwriting: "Underwriting",
@@ -197,7 +199,7 @@ export function pageLabel(ctx: NavigationContext, pageId: string) {
 }
 
 function pageGroup(pageId: RevaPageId): NavGroupId {
-  if (["overview", "workspaces", "leads", "acquisitions", "pipeline", "underwriting", "transactions"].includes(pageId)) return "operations"
+  if (["overview", "workspaces", "leads", "generation", "acquisitions", "pipeline", "underwriting", "transactions"].includes(pageId)) return "operations"
   if (["tasks", "submissions", "approvals", "documents", "notifications"].includes(pageId)) return "collaboration"
   if (["automations", "reports", "performance", "configuration"].includes(pageId)) return "management"
   return "administration"

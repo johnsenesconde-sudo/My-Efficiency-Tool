@@ -25,6 +25,10 @@ Client, VA, and CSM collaboration is engine-tested and was previously user-valid
 
 A controlled demonstration is possible only as a labeled local sandbox walkthrough with the owner signing in. The product is not production-ready.
 
+The 28 December 2026 roadmap audit confirmed the same Lead Management gaps: no create, search, assign, qualify, or convert controls. Current handoff skips a new lead when the property address already exists. Phase 1 is planned in `docs/PRODUCT_DEVELOPMENT_ROADMAP.md` and is not implemented.
+
+Later on 28 December 2026, Lead Generation Center V1 and the Lead Management V2 foundation were implemented locally. Lead Management now has create, search, filter, assignment, and a details drawer. Enrichment handoff flags a shared address for review instead of skipping the new lead. Convert-to-deal is still unimplemented. Signed-in UI remains unverified. See `docs/LEAD_GENERATION_UAT.md`.
+
 ## 2. Total functions identified
 
 **122** audited functions were identified from registered navigation, source controls, backend routes, and automation cards. The module tables in section 9 are the inventory.

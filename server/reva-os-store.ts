@@ -16,7 +16,7 @@ export function loadOsState(): OsState {
     const parsed = JSON.parse(fs.readFileSync(FILE, "utf8")) as OsState
     if (parsed.environment !== "sandbox" || !Array.isArray(parsed.deals)) return seedOsState()
     const migrated = migrateOsState(parsed)
-    if (parsed.version !== 2 || !Array.isArray(parsed.workspaceConfigs) || parsed.clients.some((client) => !client.code || client.code === client.id.slice(0, 2).toUpperCase())) saveOsState(migrated)
+    if (parsed.version !== 2 || !Array.isArray(parsed.workspaceConfigs) || !Array.isArray(parsed.contacts) || !Array.isArray(parsed.opportunities) || parsed.clients.some((client) => !client.code || client.code === client.id.slice(0, 2).toUpperCase())) saveOsState(migrated)
     return migrated
   } catch {
     const seeded = seedOsState()

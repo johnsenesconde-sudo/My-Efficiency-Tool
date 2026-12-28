@@ -5,6 +5,7 @@ import { actingPerson, hasPermission, mismatchedWorkspaceAction, workspaceMember
 import { navigationContextFromAccess, visibleRevaPages } from "../accounts/navigation.ts"
 import { roleProductCeiling } from "../accounts/roles.ts"
 import { evaluateWorkspaceNotifications, notificationBelongsToActor } from "./notifications.ts"
+import { applyLeadAction } from "./lead-actions.ts"
 import { applyWorkspaceAction, publishedWorkspaceConfig } from "./workspace-config.ts"
 import { evaluateStageTransition, type StageTransitionEvaluation } from "./workflow.ts"
 
@@ -25,6 +26,10 @@ export function actorFor(state: OsState): Person {
 export function scoped(state: OsState, clientId = state.selectedClientId) {
   return {
     leads: state.leads.filter((row) => row.clientId === clientId),
+    contacts: (state.contacts ?? []).filter((row) => row.clientId === clientId),
+    properties: (state.properties ?? []).filter((row) => row.clientId === clientId),
+    opportunities: (state.opportunities ?? []).filter((row) => row.clientId === clientId),
+    campaigns: (state.campaigns ?? []).filter((row) => row.clientId === clientId),
     deals: state.deals.filter((row) => row.clientId === clientId),
     tasks: state.tasks.filter((row) => row.clientId === clientId),
     messages: state.messages.filter((row) => row.clientId === clientId && (state.perspective === "csm" || !row.internal)),
@@ -696,6 +701,8 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
     if (action.type === "runScenario") {
       return runScenario(state, action.scenario)
     }
+    const leadResult = applyLeadAction(state, action)
+    if (leadResult) return leadResult.error ? { state: current, error: leadResult.error } : { state }
     return { state: current, error: "Unknown action." }
   } catch (error) {
     return { state: current, error: error instanceof Error ? error.message : "The sandbox action failed." }

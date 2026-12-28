@@ -66,6 +66,36 @@ export type Person = {
   teamRole: TeamRole
 }
 
+export type LeadPermission = "approved" | "unknown" | "denied"
+export type LeadReviewStatus = "none" | "pending" | "approved" | "rejected" | "restricted"
+export type LeadSourceState = "Connected" | "Mock" | "Not Configured" | "Unavailable"
+export type OpportunityStatus =
+  | "Discovered"
+  | "Pending verification"
+  | "Verified"
+  | "Pending approval"
+  | "Approved"
+  | "Rejected"
+  | "Restricted"
+  | "Transferred to Lead Management"
+export type OpportunityMatch = "matching" | "nonmatching" | "review"
+export type CampaignStatus = "Draft" | "Published" | "Archived"
+export type CampaignReviewProcedure = "csm" | "client" | "csm_then_client"
+
+export type LeadProvenance = {
+  sourceType: string
+  sourceId: string
+  originalRecordId: string
+  importedAt: string
+}
+
+export type LeadActivity = {
+  id: string
+  actorId: string
+  text: string
+  createdAt: string
+}
+
 export type Lead = {
   id: string
   clientId: string
@@ -73,9 +103,193 @@ export type Lead = {
   address: string
   seller: string
   source: string
-  permission: "approved" | "unknown" | "denied"
+  permission: LeadPermission
   qualified: boolean
   stage: string
+  contactId: string
+  propertyId: string
+  campaignId: string | null
+  assignedVaId: string | null
+  status: string
+  qualificationScore: number | null
+  contactRestrictions: string[]
+  provenance: LeadProvenance
+  lastContactAt: string | null
+  nextFollowUpAt: string | null
+  reviewStatus: LeadReviewStatus
+  aiFindings: string[]
+  activity: LeadActivity[]
+  sellerMotivation: string | null
+  askingPrice: number | null
+  propertyCondition: string | null
+  sellingTimeline: string | null
+  decisionMaker: string | null
+}
+
+export type LeadContact = {
+  id: string
+  clientId: string
+  name: string
+  phone: string | null
+  email: string | null
+  permission: LeadPermission
+  restrictions: string[]
+}
+
+export type LeadProperty = {
+  id: string
+  clientId: string
+  address: string
+  city: string
+  state: string
+  zip: string
+  county: string
+  propertyType: string
+  estimatedValue: number | null
+  estimatedEquityPercent: number | null
+  ownershipYears: number | null
+  condition: string | null
+  absenteeOwner: boolean | null
+  vacant: boolean | null
+  listingStatus: string | null
+}
+
+export type LeadSource = {
+  id: string
+  clientId: string
+  name: string
+  kind: string
+  state: LeadSourceState
+  enabled: boolean
+  notes: string
+}
+
+export type ScoringWeights = {
+  geographic: number
+  propertyType: number
+  estimatedValue: number
+  estimatedEquity: number
+  ownershipDuration: number
+}
+
+export type ProspectingCriteria = {
+  states: string[]
+  counties: string[]
+  cities: string[]
+  zips: string[]
+  markets: string[]
+  propertyTypes: string[]
+  minValue: number | null
+  maxValue: number | null
+  minEquityPercent: number | null
+  minOwnershipYears: number | null
+  propertyCondition: string | null
+  absenteeOwner: boolean | null
+  vacant: boolean | null
+  listingStatus: string | null
+  exclusions: string[]
+  weights: ScoringWeights
+}
+
+export type CampaignVersion = {
+  version: number
+  status: CampaignStatus
+  criteria: ProspectingCriteria
+  savedAt: string
+  savedBy: string
+}
+
+export type ProspectingCampaign = {
+  id: string
+  clientId: string
+  name: string
+  status: CampaignStatus
+  version: number
+  publishedVersion: number | null
+  sourceId: string
+  targetCount: number
+  assignedVaId: string | null
+  reviewProcedure: CampaignReviewProcedure
+  criteria: ProspectingCriteria
+  versions: CampaignVersion[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type ScoreFactor = {
+  factor: string
+  sourceValue: string
+  weight: number
+  points: number
+  missing: boolean
+  explanation: string
+}
+
+export type Opportunity = {
+  id: string
+  clientId: string
+  campaignId: string
+  runId: string
+  sourceId: string
+  sourceRecordId: string
+  contactId: string | null
+  propertyId: string | null
+  existingLeadId: string | null
+  ownerName: string
+  phone: string | null
+  address: string
+  city: string
+  state: string
+  zip: string
+  county: string
+  propertyType: string
+  estimatedValue: number | null
+  estimatedEquityPercent: number | null
+  ownershipYears: number | null
+  condition: string | null
+  absenteeOwner: boolean | null
+  vacant: boolean | null
+  listingStatus: string | null
+  permission: LeadPermission
+  restrictions: string[]
+  match: OpportunityMatch
+  score: number
+  scoreVersion: string
+  factors: ScoreFactor[]
+  missing: string[]
+  conflicts: string[]
+  duplicateCandidateIds: string[]
+  status: OpportunityStatus
+  original: Record<string, string>
+  reviewComments: { actorId: string; text: string; at: string }[]
+  reviewedBy: string | null
+  transferredLeadId: string | null
+  assignedVaId: string | null
+  createdAt: string
+}
+
+export type DiscoveryRun = {
+  id: string
+  clientId: string
+  campaignId: string
+  sourceId: string
+  mode: "mock"
+  status: "completed" | "failed"
+  criteriaVersion: number
+  counts: {
+    reviewed: number
+    matching: number
+    nonmatching: number
+    duplicates: number
+    missing: number
+    restricted: number
+    pendingVerification: number
+    pendingApproval: number
+  }
+  createdAt: string
+  createdBy: string
+  externalCalls: 0
+  synthetic: boolean
 }
 
 export type Deal = {
@@ -155,7 +369,7 @@ export type Approval = {
 
 export type NotificationKind = "notice" | "reminder" | "escalation"
 export type NotificationDeliveryStatus = "deferred" | "delivered"
-export type NotificationRelatedType = "task" | "approval" | "document" | "deal" | "workspace"
+export type NotificationRelatedType = "task" | "approval" | "document" | "deal" | "workspace" | "lead" | "opportunity" | "campaign"
 
 export type Notification = {
   id: string
@@ -398,6 +612,12 @@ export type OsState = {
   clients: Client[]
   people: Person[]
   leads: Lead[]
+  contacts: LeadContact[]
+  properties: LeadProperty[]
+  leadSources: LeadSource[]
+  campaigns: ProspectingCampaign[]
+  opportunities: Opportunity[]
+  discoveryRuns: DiscoveryRun[]
   deals: Deal[]
   tasks: Task[]
   messages: Message[]
@@ -461,6 +681,19 @@ export type OsAction =
   | { type: "publishConfig"; clientId: string }
   | { type: "archiveConfig"; clientId: string }
   | { type: "migrateDealWorkflow"; dealId: string; version: number }
+  | { type: "createLead"; seller: string; address: string; source: string; permission: LeadPermission; assignedVaId: string | null; phone?: string; city?: string; state?: string; zip?: string }
+  | { type: "updateLead"; leadId: string; seller?: string; address?: string; source?: string; permission?: LeadPermission; status?: string; stage?: string; assignedVaId?: string | null; nextFollowUpAt?: string | null; sellerMotivation?: string | null; askingPrice?: number | null; propertyCondition?: string | null; sellingTimeline?: string | null; decisionMaker?: string | null; qualificationScore?: number | null; qualified?: boolean }
+  | { type: "assignLead"; leadId: string; assignedVaId: string }
+  | { type: "createCampaign"; name: string; sourceId: string; targetCount: number; assignedVaId: string | null; reviewProcedure: CampaignReviewProcedure; criteria: ProspectingCriteria }
+  | { type: "saveCampaignCriteria"; campaignId: string; name?: string; sourceId?: string; targetCount?: number; assignedVaId?: string | null; reviewProcedure?: CampaignReviewProcedure; criteria: ProspectingCriteria }
+  | { type: "publishCampaign"; campaignId: string }
+  | { type: "runDiscovery"; campaignId: string; sourceId?: string; csvText?: string }
+  | { type: "reviewOpportunity"; opportunityId: string; comment: string; fields?: Partial<Pick<Opportunity, "ownerName" | "address" | "city" | "state" | "zip" | "propertyType" | "estimatedValue" | "estimatedEquityPercent" | "ownershipYears" | "permission">> }
+  | { type: "submitOpportunityResearch"; opportunityId: string; findings: string }
+  | { type: "approveOpportunity"; opportunityId: string; comment: string }
+  | { type: "rejectOpportunity"; opportunityId: string; comment: string }
+  | { type: "transferOpportunity"; opportunityId: string; assignedVaId?: string | null }
+  | { type: "surfaceDeadLeadOpportunities"; campaignId?: string }
 
 export type ScenarioResult = {
   scenario: string

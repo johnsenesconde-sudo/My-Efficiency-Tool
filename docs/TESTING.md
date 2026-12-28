@@ -35,6 +35,7 @@ Current automated tests:
 - `tests/reva-os-readiness.test.ts`
 - `tests/reva-os-uat.test.ts`
 - `tests/lead-enrichment.test.ts`
+- `tests/lead-generation.test.ts`
 
 On 22 December 2026, after the Client Workspaces UAT audit, `npm test` passed 45 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded.
 
@@ -400,3 +401,16 @@ Full UAT table: `docs/CLIENT_WORKSPACES_UAT.md`. Classification: FAIL.
 - `tests/reva-os-task-workspace.test.ts` covers unique workspace task records, shared titles and Deal IDs, filters and search, revision-comment isolation, VA assignment scoping, Northline isolation, and notification task resolution.
 - `npm test` passed 275 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
 - Signed-in Tasks UI remains unverified. The agent browser showed Sign in.
+
+## Roadmap audit recorded on 28 December 2026
+
+- `npm test` still passed 275 tests. This documentation pass did not re-run lint or build.
+- Passing tests are not signed-in UAT and do not accept any roadmap phase.
+- Phase 1 Lead Management tests do not exist yet because Phase 1 is not implemented.
+
+## Lead Generation Center V1 checks recorded on 28 December 2026
+
+- `tests/lead-generation.test.ts` covers additive lead migration, manual create and assignment, demo discovery outcomes, explainable scoring, duplicate independence, restricted and unknown-permission gates, idempotent transfer, Dead Lead surfacing, CSV mock discovery, unconfigured-source denial, and workspace isolation.
+- Enrichment handoff now adds a new lead when the address already exists and flags `shared_address_review`.
+- `npm test` passed 284 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in Lead Generation and Lead Management UI remains unverified. The agent browser showed Sign in.

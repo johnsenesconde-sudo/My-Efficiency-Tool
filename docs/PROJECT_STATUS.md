@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 28 December 2026, Tasks and Collaboration UI redesign.
+Last verified: 28 December 2026, Lead Generation Center V1 local implementation. Automated suite: 284 passed. Signed-in UAT remains pending.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -53,6 +53,8 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Local recovery test: Forgot password can start a local-only recovery walkthrough that does not send email. After owner approval, that path can apply a new password to the three designated test accounts only. Super Admin cannot be changed. `npm test` passed 232 tests. The agent did not submit a live designated-account password change.
 - Password recovery security hardening: unauthenticated `POST /api/accounts/local-recovery-password` now denies password changes. Recovery simulation does not send email or change Auth passwords. Designated test-account resets stay in Super Admin Test Accounts. Recovery sessions cannot read private operational data. `npm test` passed 235 tests.
 - Owner-approved Super Admin: on 28 December 2026 the owner approved one additional live Auth user for `robert.mendoza@revaglobal.com`. Local account `super-admin-robert-mendoza` was created as Super Admin, linked by the provider-returned Auth user id, and required to change the temporary password on first sign-in. The existing Super Admin `owner-super-admin` was not changed. No invitation or recovery email was sent. The password was shown once and was not stored.
+- Lead Generation Center V1: Operations navigation includes Lead Generation Center. Canonical leads now carry contact and property IDs. Mock discovery scores a 31-record PurchRock synthetic dataset, keeps duplicate candidates independent, and transfers approved permitted records into Lead Management. Live data providers are not configured. Signed-in UI remains unverified.
+- Lead Management V2 foundation: create, edit, search, filter, sort, pagination, assignment, and a details drawer. Existing lead IDs were preserved.
 - Lead List Enrichment: Lead Management and AI Automation Center share `/api/lead-enrichment/` execution records. Mock mode runs locally. The UI includes CSV/XLSX upload, preview, Normalize Only, Business Enrichment, **Process Lead List**, execution status, results dashboard, review queue, CSV download, and execution history. Approved handoff appends Lead Management records without overwrite or outreach. Connected Test is wired to `reva-real-estate-leads/v2`. On 28 December 2026 that production webhook still returned HTTP 404 because it is not registered. `.env.local` now contains `N8N_LEAD_ENRICHMENT_KEY`. The key value is not stored in docs. Original V2 export was preserved. The remote workflow was not modified.
 
 ## Client Workspaces UAT
@@ -340,6 +342,16 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 - `tests/reva-os-task-workspace.test.ts` covers unique records, shared titles and deals, filters, revision-comment isolation, VA scoping, Northline isolation, and notification task resolution.
 - `npm test` passed 275 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
 - This pass did not rewrite the live store. During later owner UAT, live `T-nhnra6` was observed as Revision Required and waiting on VA. Signed-in Tasks UI remains unverified. The agent browser showed Sign in.
+
+## Verified on 28 December 2026, product development roadmap audit
+
+- Current automated suite remains 275 passed. Lint and build were not re-run in this documentation pass.
+- `docs/PRODUCT_DEVELOPMENT_ROADMAP.md` is the live phase tracker. Phase 0 is MANUAL UAT PENDING. Phase 1 is NOT STARTED.
+- Lead Management still lists workspace leads and hosts enrichment. It has no create, search, assign, or qualify actions.
+- Live Lead Management still contains `L-PR-001` through `L-PR-006` and `L-NL-001`.
+- Lead Enrichment Connected Test was not re-probed. The last live check returned HTTP 404 because the webhook was not registered.
+- Signed-in UI remains unverified. The agent browser showed Sign in.
+- Phase 1 implementation is waiting for owner approval.
 
 ## Outstanding blockers
 

@@ -2,6 +2,21 @@
 
 ## 28 December 2026
 
+### Lead Generation Center V1
+
+- Added Lead Generation Center under Real Estate OS Operations and a canonical lead foundation with contact and property identities.
+- Implemented mock source registry, versioned campaign criteria, deterministic discovery and scoring, review and approval, and idempotent Lead Management handoff.
+- Enrichment handoff no longer skips a new lead solely because the property address already exists.
+- `npm test` passed 284 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in UAT remains pending. No live provider, outreach, or n8n change was made.
+
+### Product development roadmap audit
+
+- Audited the current app against the master roadmap. No Phase 1 feature work was implemented.
+- Added `docs/PRODUCT_DEVELOPMENT_ROADMAP.md` with phase status, evidence, blockers, and the Phase 1 plan.
+- Current suite remains 275 passed. Signed-in UAT remains pending.
+- Lead Enrichment Connected Test was not re-probed in this pass.
+
 ### Tasks and Collaboration UI redesign
 
 - Replaced the duplicated Task Review list and expanded task cards with one compact task workspace. Each record is keyed by workspace and task ID.

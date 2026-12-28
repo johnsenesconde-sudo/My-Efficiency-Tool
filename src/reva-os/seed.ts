@@ -1,3 +1,4 @@
+import { migrateLeadFoundation } from "./lead-model.ts"
 import type { AutomationCard, Client, ClientConfig, OsState, Person } from "./types.ts"
 import { FOLDERS, NORTHLINE_STAGES, PURCHROCK_STAGES, workspaceConfigFor } from "./workspace-defaults.ts"
 
@@ -112,13 +113,13 @@ export function seedOsState(): OsState {
     { id: "nl-va", clientId: "northline", name: "Riley Quinn", role: "va", title: "Northline VA", teamRole: "va" },
     { id: "nl-csm", clientId: "northline", name: "Alex Rivera", role: "csm", title: "Client Services Manager", teamRole: "csm" },
   ]
-  return {
-    version: 2,
-    environment: "sandbox",
+  const state = {
+    version: 2 as const,
+    environment: "sandbox" as const,
     simulatedNow: now,
     selectedClientId: "purchrock",
-    perspective: "client",
-    automationMode: "mock",
+    perspective: "client" as const,
+    automationMode: "mock" as const,
     clients: seedClients,
     people: seedPeople,
     leads: [
@@ -173,5 +174,12 @@ export function seedOsState(): OsState {
     ],
     configVersions: [],
     reminderLog: [],
+    contacts: [],
+    properties: [],
+    leadSources: [],
+    campaigns: [],
+    opportunities: [],
+    discoveryRuns: [],
   }
+  return migrateLeadFoundation(state as unknown as OsState)
 }

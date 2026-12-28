@@ -155,6 +155,14 @@ export function projectOsState(state: OsState, access: AccessContext, directory:
     clients: state.clients.filter((row) => allowed.includes(row.id)),
     people: inScope(state.people),
     leads: inScope(state.leads),
+    contacts: inScope(state.contacts ?? []),
+    properties: inScope(state.properties ?? []),
+    leadSources: inScope(state.leadSources ?? []),
+    campaigns: inScope(state.campaigns ?? []),
+    opportunities: perspective === "va"
+      ? inScope(state.opportunities ?? []).filter((row) => Boolean(identity.actingPersonId) && row.assignedVaId === identity.actingPersonId)
+      : inScope(state.opportunities ?? []),
+    discoveryRuns: inScope(state.discoveryRuns ?? []),
     deals: inScope(state.deals),
     tasks,
     messages: inScope(state.messages),
@@ -200,6 +208,18 @@ export function authorizeOsAction(state: OsState, action: OsAction, access: Acce
     if ("taskId" in action && typeof action.taskId === "string") {
       const task = state.tasks.find((row) => row.id === action.taskId)
       if (task && !clientAllowed(access, task.clientId)) return "Unauthorized workspace identifier."
+    }
+    if ("leadId" in action && typeof action.leadId === "string") {
+      const lead = state.leads.find((row) => row.id === action.leadId)
+      if (lead && !clientAllowed(access, lead.clientId)) return "Unauthorized workspace identifier."
+    }
+    if ("campaignId" in action && typeof action.campaignId === "string") {
+      const campaign = (state.campaigns ?? []).find((row) => row.id === action.campaignId)
+      if (campaign && !clientAllowed(access, campaign.clientId)) return "Unauthorized workspace identifier."
+    }
+    if ("opportunityId" in action && typeof action.opportunityId === "string") {
+      const opportunity = (state.opportunities ?? []).find((row) => row.id === action.opportunityId)
+      if (opportunity && !clientAllowed(access, opportunity.clientId)) return "Unauthorized workspace identifier."
     }
     if (access.allowedClientIds !== "all-sandbox" && access.allowedClientIds.length === 0) {
       return "No workspace is assigned to this account."

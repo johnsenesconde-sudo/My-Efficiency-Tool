@@ -310,6 +310,7 @@ test("approved handoff adds Lead Management records without overwrite, outreach,
   assert.equal(result.leads.some((lead) => lead.id === "SYN-DNC-1"), false)
   assert.equal(result.leads.some((lead) => lead.id === "SYN-UNK-1"), false)
   assert.equal(result.skipped.some((row) => row.reason === "existing_lead_id"), true)
+  assert.equal(result.skipped.some((row) => row.reason === "existing_address"), false)
   assert.equal(result.skipped.some((row) => row.reason === "restricted_contact"), true)
   assert.equal(result.skipped.some((row) => row.reason === "permission_not_approved"), true)
   const northline = appendApprovedLeads(existing, "northline", "ler-synthetic", rows)
