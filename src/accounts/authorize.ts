@@ -1,6 +1,8 @@
 import { osPerspectiveFor, roleProductCeiling } from "./roles.ts"
 import { effectiveProducts } from "./engine.ts"
 import { authorizeNavigationAction, navigationContextFromAccess, projectSensitiveOsFields } from "./navigation.ts"
+import { resolvePersonMapping } from "./person-mapping.ts"
+import { seedAccountDirectory } from "./seed.ts"
 import type { AccessContext, AccountDirectory, ProductPermission } from "./types.ts"
 import type { OsAction, OsState } from "../reva-os/types.ts"
 
@@ -109,7 +111,27 @@ export function clientAllowed(access: AccessContext, clientId: string) {
   return access.allowedClientIds.includes(clientId)
 }
 
-export function projectOsState(state: OsState, access: AccessContext): OsState {
+function identityFor(state: OsState, access: AccessContext, selectedClientId: string, directory: AccountDirectory) {
+  if (access.mode !== "account" || !access.account) {
+    return {
+      accessAccountId: null as string | null,
+      actingPersonId: null as string | null,
+      identityMappingStatus: access.demonstration ? "demonstration" as const : null,
+      identityMappingReason: null as string | null,
+      identityMappingCandidates: [] as string[],
+    }
+  }
+  const mapping = resolvePersonMapping(directory, access.account, selectedClientId, state.people, state.clients)
+  return {
+    accessAccountId: access.account.id,
+    actingPersonId: mapping.status === "mapped" ? mapping.personId : null,
+    identityMappingStatus: mapping.status,
+    identityMappingReason: mapping.reason,
+    identityMappingCandidates: mapping.candidatePersonIds,
+  }
+}
+
+export function projectOsState(state: OsState, access: AccessContext, directory: AccountDirectory = seedAccountDirectory()): OsState {
   if (access.demonstration) return state
   const allowed = access.allowedClientIds === "all-sandbox"
     ? state.clients.map((row) => row.id)
@@ -119,7 +141,13 @@ export function projectOsState(state: OsState, access: AccessContext): OsState {
     ? preferred
     : allowed.includes(state.selectedClientId) ? state.selectedClientId : (allowed[0] ?? "")
   const perspective = access.osPerspective ?? state.perspective
+  const identity = identityFor(state, access, selected, directory)
   const inScope = <T extends { clientId: string }>(rows: T[]) => rows.filter((row) => allowed.includes(row.clientId))
+  const scopedTasks = inScope(state.tasks)
+  const tasks = perspective === "va"
+    ? (identity.actingPersonId ? scopedTasks.filter((row) => row.assignedTo === identity.actingPersonId) : [])
+    : scopedTasks
+  const taskIds = new Set(tasks.map((row) => row.id))
   const projected = {
     ...state,
     selectedClientId: selected,
@@ -128,11 +156,11 @@ export function projectOsState(state: OsState, access: AccessContext): OsState {
     people: inScope(state.people),
     leads: inScope(state.leads),
     deals: inScope(state.deals),
-    tasks: inScope(state.tasks),
+    tasks,
     messages: inScope(state.messages),
     documents: inScope(state.documents),
-    approvals: inScope(state.approvals),
-    notifications: inScope(state.notifications).filter((row) => row.role === perspective),
+    approvals: perspective === "va" ? inScope(state.approvals).filter((row) => Boolean(row.taskId && taskIds.has(row.taskId))) : inScope(state.approvals),
+    notifications: inScope(state.notifications).filter((row) => identity.actingPersonId ? row.userId === identity.actingPersonId : false),
     activities: inScope(state.activities),
     automations: state.automations,
     configs: inScope(state.configs),
@@ -143,11 +171,12 @@ export function projectOsState(state: OsState, access: AccessContext): OsState {
       return Boolean(approval && allowed.includes(approval.clientId))
     }),
     accessPlatformRole: access.platformRole,
+    ...identity,
   }
   return projectSensitiveOsFields(projected, navigationContextFromAccess(access, projected))
 }
 
-export function authorizeOsAction(state: OsState, action: OsAction, access: AccessContext): string | null {
+export function authorizeOsAction(state: OsState, action: OsAction, access: AccessContext, directory: AccountDirectory = seedAccountDirectory()): string | null {
   if (access.mode === "denied") return access.reason || "Access denied."
   if (access.passwordChangeRequired) return "Change the temporary password before continuing."
   if (!access.products.real_estate_os) return "This account cannot open Real Estate OS."
@@ -178,20 +207,36 @@ export function authorizeOsAction(state: OsState, action: OsAction, access: Acce
     if (action.type === "savePermissions" && access.platformRole !== "super_admin") {
       return "Only a Super Admin can change workspace security permissions."
     }
+    if (access.account && access.mode === "account") {
+      const selected = "clientId" in action && typeof action.clientId === "string" && (action.type === "setClient" || action.type === "openWorkspace")
+        ? action.clientId
+        : (access.account.preferences.selectedClientId && clientAllowed(access, access.account.preferences.selectedClientId)
+          ? access.account.preferences.selectedClientId
+          : state.selectedClientId)
+      if (selected && clientAllowed(access, selected) && action.type !== "setClient" && action.type !== "openWorkspace") {
+        const mapping = resolvePersonMapping(directory, access.account, selected, state.people, state.clients)
+        if (mapping.status !== "mapped") return mapping.reason || "This account is not mapped to a workspace person."
+      }
+    }
     const navigationError = authorizeNavigationAction(navigationContextFromAccess(access), action.type)
     if (navigationError) return navigationError
   }
   return null
 }
 
-export function prepareAccountOsState(state: OsState, access: AccessContext): OsState {
+export function prepareAccountOsState(state: OsState, access: AccessContext, directory: AccountDirectory = seedAccountDirectory()): OsState {
   if (access.mode !== "account") return state
-  const projected = projectOsState(state, access)
+  const projected = projectOsState(state, access, directory)
   return {
     ...state,
     selectedClientId: projected.selectedClientId || state.selectedClientId,
     perspective: access.osPerspective ?? state.perspective,
     accessPlatformRole: access.platformRole,
+    accessAccountId: projected.accessAccountId ?? access.account?.id ?? null,
+    actingPersonId: projected.actingPersonId ?? null,
+    identityMappingStatus: projected.identityMappingStatus ?? null,
+    identityMappingReason: projected.identityMappingReason ?? null,
+    identityMappingCandidates: projected.identityMappingCandidates ?? [],
   }
 }
 

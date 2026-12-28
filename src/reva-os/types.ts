@@ -411,6 +411,11 @@ export type OsState = {
   configVersions: ConfigVersionSnapshot[]
   reminderLog: { id: string; approvalId: string; kind: string; createdAt: string }[]
   accessPlatformRole?: "super_admin" | "csm" | "client_admin" | "client_team_member" | "va" | null
+  accessAccountId?: string | null
+  actingPersonId?: string | null
+  identityMappingStatus?: "mapped" | "ambiguous" | "unmapped" | "demonstration" | null
+  identityMappingReason?: string | null
+  identityMappingCandidates?: string[]
 }
 
 export type OsAction =

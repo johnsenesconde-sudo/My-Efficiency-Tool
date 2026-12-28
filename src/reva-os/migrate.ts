@@ -56,7 +56,11 @@ export function migrateOsState(input: OsState): OsState {
 function mergeAutomations(current: OsState["automations"] | undefined, seeded: OsState["automations"]) {
   const rows = Array.isArray(current) ? [...current] : [...seeded]
   for (const card of seeded) {
-    if (!rows.some((row) => row.id === card.id)) rows.push(card)
+    const index = rows.findIndex((row) => row.id === card.id)
+    if (index < 0) rows.push(card)
+    else if (card.id === "lead-list-enrichment") {
+      rows[index] = { ...rows[index], ...card, lastExecution: rows[index]?.lastExecution ?? null, lastSuccess: rows[index]?.lastSuccess ?? null, durationMs: rows[index]?.durationMs ?? null }
+    }
   }
   return rows
 }

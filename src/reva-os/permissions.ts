@@ -11,9 +11,28 @@ function isPermissionArea(value: string): value is PermissionArea {
   return PERMISSION_AREAS.includes(value as PermissionArea)
 }
 
+export function actingPerson(state: OsState, clientId = state.selectedClientId): Person | null {
+  const client = state.clients.find((row) => row.id === clientId)
+  if (!client || client.archived) return null
+  if (state.actingPersonId) {
+    const mapped = state.people.find((row) => row.id === state.actingPersonId && row.clientId === clientId) ?? null
+    if (!mapped) return null
+    if (mapped.role !== state.perspective && !(state.accessPlatformRole === "super_admin" && mapped.role === "csm")) return null
+    return mapped
+  }
+  if (state.accessAccountId) return null
+  return state.people.find((row) => row.clientId === clientId && row.role === state.perspective) ?? null
+}
+
 export function workspaceMember(state: OsState, clientId: string, perspective: Role = state.perspective): Person | null {
   const client = state.clients.find((row) => row.id === clientId)
   if (!client || client.archived) return null
+  if (state.actingPersonId || state.accessAccountId) {
+    const mapped = actingPerson({ ...state, selectedClientId: clientId, perspective }, clientId)
+    if (!mapped) return null
+    if (perspective === "csm" && client.assignedCsmId && client.assignedCsmId !== mapped.id && state.accessPlatformRole !== "super_admin") return null
+    return mapped
+  }
   const person = state.people.find((row) => row.clientId === clientId && row.role === perspective) ?? null
   if (!person) return null
   if (perspective === "csm" && client.assignedCsmId && client.assignedCsmId !== person.id) return null

@@ -1,6 +1,6 @@
 # Real Estate OS implementation progress
 
-Last updated: 28 December 2026. Lead List Enrichment was added under Lead Management and AI Automation Center. Signed-in UI remains unverified.
+Last updated: 28 December 2026. Tasks and Collaboration now uses a compact unique-record list and details drawer. Shared review UI now shows pending submissions and a labeled revision form. CSM cannot decide a Client-designated review. Signed-in collaboration UAT remains unverified. Lead List Enrichment now asks for an explicit reprocess confirmation when the same list was already submitted. A full system functional audit confirmed local Mock Lead Enrichment, engine collaboration, and public authentication gates. Signed-in UI remains unverified. Live n8n webhook `reva-real-estate-leads/v2` is not registered. Unknown contact permission is no longer treated as ambiguous DNC in the local Mock classifier. Full report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
 
 Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.md`. Notification timing, reminder, and escalation execution was implemented in the sandbox engine. Workspace readiness now lists every missing required onboarding item from persisted configuration. SOP text-file upload, submit-from-Published versioning, and deal-drawer migrate UI were added in the later re-audit. Signed-in UI remains unverified.
 
@@ -23,6 +23,7 @@ Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.
 - Reviewer revision comments are derived from persisted approval records and shown in the assigned VA task details, Overview revision queue, Approval Center history, and deal drawer. Existing `Revision Required` records remain discoverable without another revision request. Signed-in VA feedback UI remains unverified.
 - VA submission comments are derived from `task.evidence` and `approval.submission` and shown on Overview, Tasks, Approval Center, and the deal drawer for Client, VA, and CSM perspectives. Existing submitted records remain discoverable without another VA submit. Signed-in Overview UI remains unverified.
 - Client Overview and Approval Center show CSM-routed submissions as read-only workspace collaboration, including live `T-dkz03v`. The Client cannot decide those reviews. Signed-in UI remains unverified.
+- Tasks, Approval Center, task cards, deal details, and CSM Overview show workspace-visible pending submissions. Authorized reviewers use a shared revision form. Unauthorized reviewers see the named designated reviewer. Live `T-nhnra6` remains a Client review. Signed-in UI remains unverified.
 - Workspace writes are bound to the selected workspace. Crafted `action.clientId` values are rejected. The active permissions matrix is enforced in the sandbox engine. Signed-in Client Workspaces UI remains unverified.
 - The user manually validated the Client–VA–CSM collaboration lifecycle. That is distinct from independently automated browser testing.
 - Deal stage changes enforce the published workflow for the deal's `workflowVersion`, including required fields, documents, tasks, approvals, dependencies, and responsible roles. Pipeline, Overview, and deal details read that same published workflow. Signed-in UI remains unverified.
@@ -68,7 +69,8 @@ File persistence was verified on 22 December 2026: the store hash survived homep
 
 - Supabase persistence and Row Level Security for Real Estate OS
 - Production authorization beyond the existing Efficiency sign-in plus sandbox perspective checks
-- Full CSV lead ingestion inside Real Estate OS
+- Lead Management create, search, assignment, qualification, and convert-to-deal actions
+- Production-grade multi-tenant account-to-person authorization. Local sandbox mapping now binds authenticated accounts to workspace people, but signed-in UI remains unverified and production RLS is still absent.
 - Live vendor connections for Five9, Podio, Smarter Contact, Google Drive, or n8n from Client Workspaces
 - Production SOP document storage beyond local untrusted text upload
 - Deadline modification after assignment

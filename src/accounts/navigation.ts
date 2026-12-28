@@ -57,7 +57,7 @@ const VA_APPROVED_TOOLS: Record<TeamRole, string[]> = {
   client_admin: [],
   client_user: [],
   va: [],
-  acquisition_specialist: ["acquisitions-call-analyst"],
+  acquisition_specialist: ["acquisitions-call-analyst", "lead-list-enrichment"],
   transaction_coordinator: [],
   csm: [],
   authorized_approver: [],

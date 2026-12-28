@@ -8,6 +8,8 @@ import type { AccountAction } from "../src/accounts/types.ts"
 import { assignProviderPassword, provisionTestLogin, provisioningStatus, revokeProviderAccess } from "./auth-provisioning.ts"
 import { isPermanentTestAccountId, isProtectedSuperAdminAccount } from "../src/accounts/test-accounts.ts"
 import { bootstrapSecretMatches, listSandboxWorkspaces, loadAccountDirectory, loadBootstrapSecret, mutateAccountDirectory, saveAccountDirectory } from "./account-store.ts"
+import { reportPersonMappings } from "../src/accounts/person-mapping.ts"
+import { loadOsState } from "./reva-os-store.ts"
 import { requireAuthUser } from "./auth.ts"
 
 const AUTH_DIRECTORY_BLOCKED = "Auth user lookup is blocked. A server-side privileged credential is not configured, so this screen cannot list other Auth users."
@@ -56,6 +58,9 @@ function directoryPayload(directory: ReturnType<typeof loadAccountDirectory>, us
     assignments: directory.assignments,
     invitations: directory.invitations,
     teamRequests: directory.teamRequests ?? [],
+    personMappings: directory.personMappings ?? [],
+    mappingReports: reportPersonMappings(directory, loadOsState().people, loadOsState().clients),
+    workspacePeople: loadOsState().people.map((person) => ({ id: person.id, clientId: person.clientId, name: person.name, role: person.role, teamRole: person.teamRole })),
     audit: directory.audit.slice(0, 100),
   }
 }

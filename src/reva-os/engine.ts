@@ -1,10 +1,10 @@
 import { seedOsState } from "./seed.ts"
 import type { Activity, Approval, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
 import { canViewTaskCollaboration } from "./collaboration.ts"
-import { hasPermission, mismatchedWorkspaceAction, workspaceMember } from "./permissions.ts"
+import { actingPerson, hasPermission, mismatchedWorkspaceAction, workspaceMember } from "./permissions.ts"
 import { navigationContextFromAccess, visibleRevaPages } from "../accounts/navigation.ts"
 import { roleProductCeiling } from "../accounts/roles.ts"
-import { evaluateWorkspaceNotifications } from "./notifications.ts"
+import { evaluateWorkspaceNotifications, notificationBelongsToActor } from "./notifications.ts"
 import { applyWorkspaceAction, publishedWorkspaceConfig } from "./workspace-config.ts"
 import { evaluateStageTransition, type StageTransitionEvaluation } from "./workflow.ts"
 
@@ -17,7 +17,7 @@ function id(prefix: string) {
 }
 
 export function actorFor(state: OsState): Person {
-  const match = state.people.find((person) => person.clientId === state.selectedClientId && person.role === state.perspective)
+  const match = actingPerson(state)
   if (!match) throw new Error("No sandbox person exists for this client and perspective.")
   return match
 }
@@ -30,7 +30,7 @@ export function scoped(state: OsState, clientId = state.selectedClientId) {
     messages: state.messages.filter((row) => row.clientId === clientId && (state.perspective === "csm" || !row.internal)),
     documents: state.documents.filter((row) => row.clientId === clientId),
     approvals: state.approvals.filter((row) => row.clientId === clientId),
-    notifications: state.notifications.filter((row) => row.clientId === clientId && row.role === state.perspective),
+    notifications: state.notifications.filter((row) => row.clientId === clientId && notificationVisibleToActor(state, row)),
     activities: state.activities.filter((row) => row.clientId === clientId),
     people: state.people.filter((row) => row.clientId === clientId),
     config: state.configs.find((row) => row.clientId === clientId) ?? null,
@@ -149,10 +149,15 @@ export function pendingTaskReviews(state: OsState, clientId = state.selectedClie
     })
 }
 
+function notificationVisibleToActor(state: OsState, row: { role: Role; userId: string }) {
+  return notificationBelongsToActor(state, row)
+}
+
 export function visibleTaskReviews(state: OsState) {
   const actor = actorFor(state)
   const rows = pendingTaskReviews(state)
   if (state.perspective === "va") {
+    if (state.actingPersonId) return rows.filter((row) => row.task.assignedTo === actor.id)
     const vaIds = new Set(eligibleTaskAssignees(state).map((row) => row.id))
     return rows.filter((row) => vaIds.has(row.task.assignedTo))
   }
@@ -173,6 +178,24 @@ export function actorCanDecideReview(state: OsState, review: TaskReviewItem) {
   if (assignee?.role === "va" && actor.id === assignee.id) return false
   if (review.approval && actor.id === review.approval.submittedBy) return false
   return review.task.status === "Submitted for Review"
+}
+
+export function reviewDeniedReason(state: OsState, review: TaskReviewItem) {
+  if (actorCanDecideReview(state, review)) return null
+  if (state.perspective === "va") return "A VA cannot approve or request a revision."
+  if (state.perspective !== "client" && state.perspective !== "csm") {
+    return "Only an authorized Client or CSM reviewer can approve or request revisions."
+  }
+  if (!hasPermission(state, "approvals")) {
+    return "The current role does not have approvals permission in the active workspace configuration."
+  }
+  if (review.blockedReason) return review.blockedReason
+  if (review.task.status !== "Submitted for Review") return "This task is not waiting for review."
+  const reviewer = review.reviewerId ? workspacePerson(state, review.reviewerId, review.task.clientId) : null
+  if (reviewer) {
+    return `Only the designated reviewer, ${reviewer.name}, can approve or request a revision for this submission.`
+  }
+  return "This reviewer is not authorized to decide the selected submission."
 }
 
 function uniqueApprovalId(state: OsState) {
@@ -288,10 +311,16 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
   if (mismatchedWorkspaceAction(current.selectedClientId, action as OsAction & { clientId?: string })) {
     return { state: current, error: "Cross-client workspace access rejected." }
   }
+  if (current.accessAccountId && (!current.actingPersonId || current.identityMappingStatus === "ambiguous" || current.identityMappingStatus === "unmapped")) {
+    return { state: current, error: current.identityMappingReason || "This account is not mapped to a workspace person." }
+  }
   const workspace = applyWorkspaceAction(current, action)
   if (workspace) return workspace
   const state = clone(current)
   try {
+    if (state.accessAccountId && (!state.actingPersonId || state.identityMappingStatus === "ambiguous" || state.identityMappingStatus === "unmapped")) {
+      return { state: current, error: state.identityMappingReason || "This account is not mapped to a workspace person." }
+    }
     const actor = actorFor(state)
     if (!workspaceMember(state, state.selectedClientId)) return { state: current, error: "The acting user is outside the selected client workspace." }
     if (action.type === "setPerspective") {
@@ -380,6 +409,9 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
       const assignee = person(state, task.assignedTo)
       if (state.perspective === "va" && assignee?.role !== "va") {
         return { state: current, error: "This task is not assigned to a VA in the selected workspace." }
+      }
+      if (state.accessAccountId && state.perspective === "va" && task.assignedTo !== actor.id) {
+        return { state: current, error: "This task is assigned to a different VA." }
       }
       if (action.type === "acknowledgeTask") {
         if (task.acknowledged) return { state }
@@ -545,15 +577,15 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
     }
     if (action.type === "markRead") {
       const row = state.notifications.find((item) => item.id === action.notificationId)
-      if (!row || row.clientId !== state.selectedClientId || row.role !== state.perspective) {
-        return { state: current, error: "Notification is outside the selected workspace or perspective." }
+      if (!row || row.clientId !== state.selectedClientId || !notificationBelongsToActor(state, row)) {
+        return { state: current, error: "Notification is outside the selected workspace or assigned person." }
       }
       row.read = true
       return { state }
     }
     if (action.type === "markAllRead") {
       for (const row of state.notifications) {
-        if (row.clientId === state.selectedClientId && row.role === state.perspective) row.read = true
+        if (row.clientId === state.selectedClientId && notificationBelongsToActor(state, row)) row.read = true
       }
       return { state }
     }

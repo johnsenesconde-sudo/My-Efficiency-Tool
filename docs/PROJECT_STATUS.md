@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 28 December 2026, Lead List Enrichment local integration.
+Last verified: 28 December 2026, Tasks and Collaboration UI redesign.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -9,7 +9,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - App URL: `http://127.0.0.1:1234/`
 - Folder serving port 1234: `C:\Users\Admin\Desktop\AI Project`
 - Git branch: `Sandbox`
-- Working tree: uncommitted local account and access-management work on top of commit `f29efa6`. Nothing in this pass was committed, pushed, or deployed.
+- Working tree: uncommitted local work on branch `Sandbox`, including Lead List Enrichment and this audit. Nothing in this pass was committed, pushed, or deployed.
 
 ## Implemented
 
@@ -53,7 +53,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Local recovery test: Forgot password can start a local-only recovery walkthrough that does not send email. After owner approval, that path can apply a new password to the three designated test accounts only. Super Admin cannot be changed. `npm test` passed 232 tests. The agent did not submit a live designated-account password change.
 - Password recovery security hardening: unauthenticated `POST /api/accounts/local-recovery-password` now denies password changes. Recovery simulation does not send email or change Auth passwords. Designated test-account resets stay in Super Admin Test Accounts. Recovery sessions cannot read private operational data. `npm test` passed 235 tests.
 - Owner-approved Super Admin: on 28 December 2026 the owner approved one additional live Auth user for `robert.mendoza@revaglobal.com`. Local account `super-admin-robert-mendoza` was created as Super Admin, linked by the provider-returned Auth user id, and required to change the temporary password on first sign-in. The existing Super Admin `owner-super-admin` was not changed. No invitation or recovery email was sent. The password was shown once and was not stored.
-- Lead List Enrichment: Lead Management and AI Automation Center share `/api/lead-enrichment/` execution records. Mock mode runs locally. Connected Test is wired to `reva-real-estate-leads/v2` and is not live-verified. Original V2 export was preserved. V2.1 is a local import candidate and was not activated.
+- Lead List Enrichment: Lead Management and AI Automation Center share `/api/lead-enrichment/` execution records. Mock mode runs locally. The UI includes CSV/XLSX upload, preview, Normalize Only, Business Enrichment, **Process Lead List**, execution status, results dashboard, review queue, CSV download, and execution history. Approved handoff appends Lead Management records without overwrite or outreach. Connected Test is wired to `reva-real-estate-leads/v2`. On 28 December 2026 that production webhook still returned HTTP 404 because it is not registered. `.env.local` now contains `N8N_LEAD_ENRICHMENT_KEY`. The key value is not stored in docs. Original V2 export was preserved. The remote workflow was not modified.
 
 ## Client Workspaces UAT
 
@@ -77,13 +77,16 @@ Failed or missing core requirements:
 
 Later the same day, a Client Workspaces re-audit repaired CW-UAT-17, CW-UAT-27, and CW-UAT-29 in the sandbox. Overall UAT remains FAIL because signed-in UI is blocked and production isolation is not implemented.
 
-## Verified on 28 December 2026, Lead List Enrichment
+## Verified on 28 December 2026, Lead List Enrichment V2.1 app integration
 
-- `npm test` passed 244 tests. `npm run lint` completed with existing warnings plus new Lead Enrichment effect warnings. `npm run build` succeeded.
-- Original workflow kept at `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2.json`. V2.1 was written beside it and left inactive.
-- Mock normalize, DNC, duplicate, Excel provenance, permission, and report-validation tests passed.
-- Live n8n import, activation, credential check, and Connected Test report were not performed.
-- Signed-in Lead Enrichment UI was not verified in the agent browser.
+- `npm test` passed 246 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated production GET and POST to `/webhook/reva-real-estate-leads/v2` returned HTTP 404. n8n reported that the webhook is not registered and that the workflow must be active for a production URL.
+- Unauthenticated editor-test POST to `/webhook-test/reva-real-estate-leads/v2` also returned HTTP 404.
+- `.env.local` contains `N8N_BASE_URL` for `n8n-sen.revaglobal.ai`. Later the same day, `N8N_LEAD_ENRICHMENT_KEY` and `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE=production` were added locally. The key value is not recorded here.
+- Backend contract remains POST, path `reva-real-estate-leads/v2`, header `X-REVA-KEY`. Live header acceptance could not be checked because the webhook is not registered.
+- Mock permission, handoff, duplicate, DNC, and workspace-isolation tests passed. Approved synthetic rows append to Lead Management without overwriting `L-PR-001`.
+- Existing Lead Management records `L-PR-001` through `L-PR-006` and `L-NL-001` remained in `.data/reva-os.json`. The Lead List Enrichment automation card text was refreshed to the current webhook blocker. Store SHA-256 is now `CCFF6B5C2BB3F26864238696CB3E81BE4A77306A22508B9488FC171DFE7FBB6D`.
+- Signed-in Lead Enrichment UI was not verified in the agent browser. Live Connected Test was not run.
 
 ## Verified on 28 December 2026
 
@@ -295,6 +298,49 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 - Lead Management does not consume published workspace business rules.
 - In demonstration mode, `GET /api/reva-os/state` still returns sandbox workspace records to the local operator. Account mode filters that response to authorized workspaces. Production isolation and applied RLS are not implemented.
 
+## Verified on 28 December 2026, full system functional audit
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Pre-audit `npm test` passed 246 tests. After the Lead Enrichment Unknown-permission fix, `npm test` passed 248 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- The agent browser showed Sign in. Invalid sign-in failed generically. Direct hashes for Command Center, Lead Management, and Email Assistant stayed on Sign in. Recovery simulation opened without sending mail. A short password was rejected.
+- Unauthenticated private APIs returned 401. Production GET and POST to `/webhook/reva-real-estate-leads/v2` returned HTTP 404 because the webhook is not registered.
+- Mock Normalize Only of the 10-lead sample now matches 10 reviewed, 6 normalized, 2 duplicate-review, 2 restricted, 3 missing or invalid contacts, 2 shared-property records, 2 unknown permissions, and no outreach.
+- Signed-in UI remains unverified. Client Workspaces UAT remains FAIL. Full report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
+- `.data/reva-os.json` SHA-256 stayed `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A`. Original leads `L-PR-001` through `L-PR-006` and `L-NL-001` remained.
+
+## Verified on 28 December 2026, Lead List Enrichment reprocess confirmation
+
+- Re-submitting the same PurchRock list was blocked because earlier completed Mock runs already existed. The backend asked for reprocess confirmation, but the UI had no checkbox and never sent `reprocess_authorized`.
+- The Lead Enrichment screen now shows a reprocess confirmation and **Reprocess Lead List** after that warning. Duplicate protection remains in place.
+- `npm test` passed 249 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in reprocess UI was not independently exercised in the agent browser.
+- Later the same day, `.data/lead-enrichment/index.json` contained a completed Mock Normalize Only run at `2026-12-28T18:15:35.766Z` with 10 reviewed, 6 normalized, 2 duplicate-review, 2 restricted, 3 missing-contact rows, 2 unknown permission, and no outreach. `.data/reva-os.json` SHA-256 at handoff was `EDDAAAE6B4A8D9A04148578A22879CE0D5FDB99771212AE91B5FB615C379485F`. Original leads remained. Notifications were 49.
+
+## Verified on 28 December 2026, account identity and collaboration mapping
+
+- Authenticated accounts now resolve to workspace people by stable account id. Designated PurchRock Client, VA, and CSM test accounts map to `pr-client`, `pr-va-acq`, and `pr-csm`. CSM Test Account also maps to `nl-csm` on Northline.
+- Account-mode task lists and notifications are filtered by the mapped person. A VA cannot submit another VA's task. Clients and VAs still cannot change workspace security permissions.
+- Ambiguous mapping for `sim-multi` on PurchRock is reported and not guessed. `sim-team-pr` remains unmapped because no `client_user` person exists.
+- Existing tasks, deals, comments, notifications, both Super Admin accounts, and test-account credentials were preserved. `.data/reva-os.json` SHA-256 stayed `EDDAAAE6B4A8D9A04148578A22879CE0D5FDB99771212AE91B5FB615C379485F`. The account store gained additive `personMappings` only.
+- `npm test` passed 260 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in collaboration UI remains unverified. The agent browser showed Sign in.
+
+## Verified on 28 December 2026, CSM revision submission
+
+- Live task `T-nhnra6` is Client-created and waiting on Maya Chen. CSM Test Account maps to `pr-csm` and has approvals permission. The engine correctly refuses a CSM revision of that Client-designated submission.
+- The earlier UI hid that submission from the CSM review queue, omitted revision controls on task cards and deal details, and did not name the authorized reviewer. Those surfaces now share one revision form. Unauthorized reviewers see a named denial. Permissions were not bypassed.
+- Authorized CSM revision of a CSM-created submitted task, Client revision, empty-comment rejection, unauthorized and cross-workspace denial, VA notification, persistence, resubmit, and later approval are covered by `tests/reva-os-csm-revision.test.ts`.
+- `npm test` passed 268 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Live `T-nhnra6` remains Submitted for Review and waiting on Client. This pass did not rewrite the live store. Signed-in collaboration UAT remains unverified. The agent browser showed Sign in.
+
+## Verified on 28 December 2026, Tasks and Collaboration UI redesign
+
+- Tasks and Collaboration now renders one compact row per workspace task ID. The duplicated Task Review list and expanded task cards were removed from that page.
+- Search, filters, sorting, KPI counters, and a details drawer were added. Review controls stay on the shared authorized form. A different designated reviewer is shown as a waiting status.
+- `tests/reva-os-task-workspace.test.ts` covers unique records, shared titles and deals, filters, revision-comment isolation, VA scoping, Northline isolation, and notification task resolution.
+- `npm test` passed 275 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- This pass did not rewrite the live store. During later owner UAT, live `T-nhnra6` was observed as Revision Required and waiting on VA. Signed-in Tasks UI remains unverified. The agent browser showed Sign in.
+
 ## Outstanding blockers
 
 - Dead Lead n8n Header Auth does not currently accept the server-side secret. The n8n credential value must match `N8N_REACTIVATION_KEY` in `.env.local`. Do not print that value.
@@ -307,4 +353,4 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 
 ## Environment names present
 
-`.env.local` currently contains these names: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `N8N_BASE_URL`, `N8N_DEAD_LEAD_WEBHOOK_MODE`, `N8N_REACTIVATION_KEY`, `N8N_ANALYSIS_KEY`, `N8N_FIVE9_RELAY_KEY`. Values are secrets or private config and are not recorded here.
+`.env.local` currently contains these names: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `N8N_BASE_URL`, `N8N_DEAD_LEAD_WEBHOOK_MODE`, `N8N_REACTIVATION_KEY`, `N8N_ANALYSIS_KEY`, `N8N_FIVE9_RELAY_KEY`, `ACCOUNT_PROVISIONING_APPROVED`, `ACCOUNT_LIVE_PROJECT_TEST_ACCOUNTS_APPROVED`, `SUPABASE_SERVICE_ROLE_KEY`, `N8N_LEAD_ENRICHMENT_KEY`, `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE`. Values are secrets or private config and are not recorded here.

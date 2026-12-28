@@ -1,6 +1,6 @@
 # Client Workspaces UAT report
 
-Date: 22 December 2026  
+Date: 22 December 2026, rechecked 28 December 2026 after CSM revision diagnosis  
 Auditor role: senior full-stack engineer, SaaS product architect, security engineer, and QA lead  
 Project: `C:\Users\Admin\Desktop\AI Project`  
 App: `http://127.0.0.1:1234/`  
@@ -24,6 +24,8 @@ Overall UAT remains **FAIL** because:
 - The 22 December finding that `GET /api/reva-os/state` returns the full local sandbox file after sign-in is stale relative to current source. Account-mode responses are now projected to authorized workspaces. Signed-in verification of that projection is still outstanding. This is not production data isolation.
 - There is no production notification scheduler, production identity-to-workspace authorization, or Supabase RLS for Real Estate OS.
 - Lead Management and several other operational modules still do not consume published business rules.
+- 28 December 2026 full-system audit: signed-in Client Workspaces UI was still blocked because the agent browser showed Sign in. Engine tests continued to pass. Overall UAT remains **FAIL**. See `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
+- 28 December 2026 account-identity remediation: engine tests now map authenticated accounts to workspace people and route the Client → VA → revision → approval lifecycle by those person ids. Signed-in UAT remains unverified. Overall UAT remains **FAIL**.
 
 CONDITIONAL PASS was considered for a usable local configuration sandbox. Signed-in UAT remains blocked, so the overall result stays FAIL.
 
@@ -168,7 +170,7 @@ Collaboration lifecycle on seed data, in memory:
 - Both comments remained on separate approval records.
 - Existing automated collaboration tests also passed, including live `T-dkz03v` visibility on a clone.
 
-Classification: **PARTIAL**. Engine and existing tests passed. The user previously validated the signed-in collaboration lifecycle. This pass did not independently exercise a signed-in session.
+Classification: **PARTIAL**. Engine and existing tests passed. The user previously validated the signed-in collaboration lifecycle. On 28 December 2026 the owner reported that a signed-in CSM could not submit a revision comment. Diagnosis found live `T-nhnra6` is Client-designated, so the CSM is not the authorized reviewer. Shared review UI now shows that submission and names Maya Chen. Signed-in confirmation of the repaired UI is still outstanding.
 
 Notification timing:
 
@@ -253,13 +255,26 @@ Classification: **PARTIAL**. Engine timing passed. Signed-in notification UI was
 | --- | --- | --- |
 | New-client onboarding | PARTIAL | Engine create, readiness, starter kit, submit, approve, and publish passed. Signed-in onboarding was not verified. Live Cedar Demo is already Published |
 | Existing-client operations | PARTIAL | PurchRock published workflow, draft non-override, and Northline unpublished block passed on clones. Signed-in Pipeline was not verified |
-| Client–VA–CSM collaboration | PARTIAL | Engine lifecycle and existing collaboration tests passed. User previously validated the signed-in loop. This pass did not observe a signed-in session |
+| Client–VA–CSM collaboration | PARTIAL | Engine lifecycle and revision tests passed. The owner is still completing signed-in UAT. CSM cannot decide Client-created `T-nhnra6`. This pass did not observe a signed-in session |
 | Sandbox configuration enforcement | PARTIAL | Isolation, permissions, published workflow, notification timing, readiness, SOP upload, submit versioning, and migrate engine checks passed. Signed-in enforcement UI was not verified |
 | Production deployment readiness | FAIL | No production authorization, no backend-scoped state reads, no production scheduler, no live vendor connections, and signed-in UAT is blocked |
 
 ## Remaining manual signed-in checklist
 
 Do not invent credentials. After the user signs in:
+
+Account identity checks:
+
+1. Sign in as Client Test Account. Confirm the toolbar shows workspace person Maya Chen. Assign a synthetic task to Jordan Hale, not Priya Shah.
+2. Sign out. Sign in as VA Test Account. Confirm the toolbar shows Jordan Hale. Confirm the new task and its notification appear. Confirm Priya Shah's blocked task `T-1003` is not in the VA queue.
+3. Submit the task. Sign in as Client and request a revision with an exact comment. Sign in as VA and confirm that exact comment. Resubmit. Approve as Client. Refresh, sign out, and sign in again. Confirm history remains.
+4. Sign in as CSM Test Account. Open live Client-created `T-nhnra6`. Confirm the submission is visible and the screen says only Maya Chen can approve or request a revision. Do not expect the CSM to decide that task.
+5. Stay signed in as CSM. Assign a new synthetic task to Jordan Hale. Sign in as VA, submit it, then sign in as CSM. Open Tasks or Approval Center, enter a revision comment of at least 8 characters, and click Request Revision. Confirm the success message, Revision Required status, and the comment in activity history.
+6. Sign in as VA. Confirm the revision notification, the exact CSM comment, and that Alex Rivera requested it. Revise and resubmit. Sign in as CSM and approve. Refresh, sign out, and sign in again. Confirm the comment and status remain.
+7. Sign in as CSM Test Account. Switch between PurchRock and Northline. Confirm the mapped CSM person changes with the workspace and Northline records stay isolated.
+8. Confirm Client and VA accounts still cannot change workspace security permissions or open the other workspace.
+
+Earlier Client Workspaces checks:
 
 1. Open Real Estate OS and confirm PurchRock, Northline, and Cedar Demo directory cards.
 2. Create is optional. Do not archive or reset live workspaces.
@@ -275,7 +290,7 @@ Do not invent credentials. After the user signs in:
 ## Unresolved blockers
 
 - Signed-in UI session unavailable in the agent browser
-- `GET /api/reva-os/state` returns the full sandbox file after sign-in
+- Signed-in verification that account-mode `GET /api/reva-os/state` is projected to authorized workspaces
 - Production identity-to-workspace authorization and Supabase RLS
 - Production notification scheduler
 - Lead Management does not consume published business rules
@@ -285,7 +300,8 @@ Do not invent credentials. After the user signs in:
 ## Safety confirmation
 
 - Existing PurchRock, Northline, and Cedar Demo records were preserved.
-- Live hash before and after: `7EAF12B9C6503B9A4007ED719C11D68B461632004DBF316AB65A96DFE0EF51AF`
+- 22 December 2026 live hash before and after that re-audit: `7EAF12B9C6503B9A4007ED719C11D68B461632004DBF316AB65A96DFE0EF51AF`
+- 28 December 2026 full-system audit live hash: `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A`. This audit did not reset the store.
 - No communications were sent.
 - No live inbox scan, n8n activation, SQL, deploy, commit, or push was performed.
 - Lead Management was not started.

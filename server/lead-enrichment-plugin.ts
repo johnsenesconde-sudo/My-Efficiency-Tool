@@ -9,8 +9,8 @@ import {
   NORMALIZE_ROW_LIMIT,
   WEBHOOK_PATH,
   WEBHOOK_TEST_PATH,
+  appendApprovedLeads,
   buildMockReport,
-  canHandoff,
   decodeCsv,
   defaultLeadMapping,
   fingerprint,
@@ -370,16 +370,27 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
         json(res, 422, { ok: false, error: "The run has no results to hand off." })
         return true
       }
-      const ready = run.report.results.filter(canHandoff)
-      run.report.results = run.report.results.map((row) => canHandoff(row)
-        ? { ...row, handoff: { leadManagement: true, deadLead: true, motivatedSeller: false, outreachAllowed: false } }
-        : row)
+      const state = loadOsState()
+      const imported = appendApprovedLeads(state.leads, clientId, run.id, run.report.results)
+      if (imported.added.length) {
+        state.leads = imported.leads
+        saveOsState(state)
+      }
+      const addedIds = new Set(imported.added.map((lead) => lead.id))
+      run.report.results = run.report.results.map((row) => {
+        const leadId = row.lead.lead_id.trim() || `L-ENR-${run.id.slice(-8)}-${row.row_id}`
+        return addedIds.has(leadId)
+          ? { ...row, handoff: { leadManagement: true, deadLead: false, motivatedSeller: false, outreachAllowed: false } }
+          : row
+      })
       run.updatedAt = new Date().toISOString()
       saveRun(run)
+      notifyWorkspace(clientId, "Approved leads added to Lead Management", `${imported.added.length} approved lead record(s) were added. Existing records were not overwritten and no outreach was sent.`, run.id)
       json(res, 200, {
         ok: true,
-        prepared: ready.length,
-        skipped: run.report.results.length - ready.length,
+        prepared: imported.added.length,
+        skipped: imported.skipped.length,
+        skippedReasons: imported.skipped,
         motivatedSeller: "Motivated Seller Qualification is not available.",
         outreach: "No outbound communication was triggered.",
         run: publicRun(run),

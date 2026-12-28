@@ -22,7 +22,9 @@ This document describes the local account, authentication, and access-management
 
 Account records live in `.data/reva-accounts.json`. That file is separate from the Real Estate OS sandbox store. Synthetic sandbox personas were not migrated into authenticated accounts.
 
-The directory stores profiles, platform roles, workspace memberships, invitations, permission overrides, team-member requests, audit events, and `bootstrapComplete`.
+The directory stores profiles, platform roles, workspace memberships, invitations, permission overrides, team-member requests, audit events, `personMappings`, and `bootstrapComplete`.
+
+Account-mode Real Estate OS actions use the authenticated account id, then the mapped workspace person id. Unique legacy matches can be stored. Ambiguous matches are reported and are not guessed. Existing sandbox person ids on tasks, comments, and notifications are preserved. Demonstration perspective switching still uses role personas.
 
 Live snapshot on 28 December 2026 after owner-approved Super Admin provisioning: 11 accounts, 5 linked Auth users, 6 unlinked synthetic accounts, `bootstrapComplete: true`. The linked accounts are `owner-super-admin`, `super-admin-robert-mendoza`, and the three designated test accounts. The existing owner Super Admin was not changed.
 

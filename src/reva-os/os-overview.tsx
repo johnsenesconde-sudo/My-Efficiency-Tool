@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2, CircleDashed, ShieldAlert } from "lucide-react"
 import { clientOutstandingTasks, overviewReviewRow, overviewTaskRow, submittedTasksWaitingOnCsm, visibleRevisionTasks } from "@/reva-os/collaboration"
-import { metrics, visibleTaskReviews } from "@/reva-os/engine"
+import { metrics, visibleTaskReviews, workspaceVisiblePendingReviews } from "@/reva-os/engine"
 import { actionableNotifications, notificationNextAction, notificationStateLabel, responsiblePersonName } from "@/reva-os/notifications"
+import { actingPerson } from "@/reva-os/permissions"
 import type { Deal, DocumentRecord, OsState } from "@/reva-os/types"
 import { applicableWorkflowForClient, workspacePipelineStages } from "@/reva-os/workflow"
 
@@ -12,7 +13,7 @@ function clientRows<T extends { clientId: string }>(rows: T[], clientId: string)
 export function OsOverview({ state, onOpen, platformRole = null }: { state: OsState; onOpen: (id: string) => void; platformRole?: string | null }) {
   const figures = metrics(state)
   const clientId = state.selectedClientId
-  const actor = state.people.find((person) => person.clientId === clientId && person.role === state.perspective)
+  const actor = actingPerson(state, clientId)
   const deals = clientRows(state.deals, clientId)
   const documents = clientRows(state.documents, clientId)
   const now = Date.parse(state.simulatedNow)
@@ -20,6 +21,8 @@ export function OsOverview({ state, onOpen, platformRole = null }: { state: OsSt
   const attention = attentionRows(state)
   const assigned = assignedWork(state, actor?.id)
   const pendingReviews = visibleTaskReviews(state)
+  const pendingReviewIds = new Set(pendingReviews.map((row) => row.approvalId))
+  const otherPendingReviews = workspaceVisiblePendingReviews(state).filter((row) => !pendingReviewIds.has(row.approvalId))
   const revisionTasks = visibleRevisionTasks(state)
   const pendingReviewRows = pendingReviews.filter((row) => !row.blockedReason)
   const missingDocuments = documents.filter((row) => row.status === "Missing" || row.status === "Revision Required")
@@ -169,8 +172,8 @@ export function OsOverview({ state, onOpen, platformRole = null }: { state: OsSt
         <div className="grid gap-3 xl:grid-cols-2">
           <QueuePanel
             title="Task reviews"
-            empty="No submitted tasks are waiting for this CSM reviewer."
-            rows={pendingReviews.map((row) => overviewReviewRow(state, row))}
+            empty="No submitted tasks are waiting in this workspace."
+            rows={[...pendingReviews, ...otherPendingReviews].map((row) => overviewReviewRow(state, row))}
             onOpen={onOpen}
           />
         </div>
@@ -393,7 +396,9 @@ function attentionRows(state: OsState) {
     return [...reviews, ...waitingOnCsm]
   }
   if (state.perspective === "csm") {
-    return visibleTaskReviews(state).map((row) => overviewReviewRow(state, row))
+    const own = visibleTaskReviews(state)
+    const ownIds = new Set(own.map((row) => row.approvalId))
+    return [...own, ...workspaceVisiblePendingReviews(state).filter((row) => !ownIds.has(row.approvalId))].map((row) => overviewReviewRow(state, row))
   }
   if (state.perspective === "va") {
     return clientRows(state.tasks, state.selectedClientId)
@@ -420,20 +425,20 @@ function assignedWork(state: OsState, actorId: string | undefined) {
   if (state.perspective === "csm") return open
   if (state.perspective === "client") return open.filter((row) => row.assignedTo === actorId || row.waitingOn === "Client" || row.status === "Submitted for Review")
   const vaIds = workspaceVaIds(state)
-  return open.filter((row) => vaIds.has(row.assignedTo))
+  return open.filter((row) => state.actingPersonId ? row.assignedTo === actorId : vaIds.has(row.assignedTo))
 }
 
 function missingInformation(state: OsState, actorId: string | undefined) {
   const deals = clientRows(state.deals, state.selectedClientId)
   const vaIds = workspaceVaIds(state)
   const assignedDealIds = new Set(
-    deals.filter((deal) => state.perspective === "va" ? (vaIds.has(deal.vaId) || vaIds.has(deal.coordinatorId) || vaIds.has(deal.acquisitionsId)) : (!actorId || deal.vaId === actorId || deal.coordinatorId === actorId || deal.acquisitionsId === actorId)).map((deal) => deal.id),
+    deals.filter((deal) => state.perspective === "va" ? (state.actingPersonId ? (deal.vaId === actorId || deal.coordinatorId === actorId || deal.acquisitionsId === actorId) : (vaIds.has(deal.vaId) || vaIds.has(deal.coordinatorId) || vaIds.has(deal.acquisitionsId))) : (!actorId || deal.vaId === actorId || deal.coordinatorId === actorId || deal.acquisitionsId === actorId)).map((deal) => deal.id),
   )
   const docs = clientRows(state.documents, state.selectedClientId)
     .filter((row) => (row.status === "Missing" || row.status === "Revision Required") && assignedDealIds.has(row.dealId))
     .map((row) => documentRow(row))
   const blocked = clientRows(state.tasks, state.selectedClientId)
-    .filter((row) => (state.perspective === "va" ? vaIds.has(row.assignedTo) : row.assignedTo === actorId) && (row.status === "Blocked" || row.status === "Revision Required"))
+    .filter((row) => (state.perspective === "va" ? (state.actingPersonId ? row.assignedTo === actorId : vaIds.has(row.assignedTo)) : row.assignedTo === actorId) && (row.status === "Blocked" || row.status === "Revision Required"))
     .map((task) => overviewTaskRow(state, task))
   return [...docs, ...blocked]
 }

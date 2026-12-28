@@ -648,6 +648,9 @@ export function applyAccountAction(
     return { directory }
   }
 
+  if (action.type === "mapAccountPerson") {
+    return deny("Account-to-person mapping must be saved through the account directory.")
+  }
   return deny("Unknown account action.")
 }
 

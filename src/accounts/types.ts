@@ -57,6 +57,25 @@ export type WorkspaceAssignment = {
   vaAccountIds: string[]
 }
 
+export type PersonMappingSource = "explicit" | "unique_legacy" | "designated_test"
+
+export type PersonMapping = {
+  accountId: string
+  workspaceId: string
+  personId: string
+  source: PersonMappingSource
+}
+
+export type PersonMappingReport = {
+  accountId: string
+  workspaceId: string
+  status: "mapped" | "ambiguous" | "unmapped"
+  personId: string | null
+  source: PersonMappingSource | null
+  candidatePersonIds: string[]
+  reason: string | null
+}
+
 export type InvitationRecord = {
   id: string
   accountId: string
@@ -107,6 +126,7 @@ export type AccountDirectory = {
   assignments: WorkspaceAssignment[]
   invitations: InvitationRecord[]
   teamRequests: TeamMemberRequest[]
+  personMappings?: PersonMapping[]
   audit: AccountAuditEvent[]
 }
 
@@ -131,6 +151,7 @@ export type AccountAction =
   | { type: "recordTestProvisioning"; accountId: string; authUserId: string; expiresAt: string; confirm: boolean; permanent?: boolean }
   | { type: "recordTemporaryAccess"; accountId: string; expiresAt: string; confirm: boolean; permanent?: boolean }
   | { type: "revokeTemporaryAccess"; accountId: string; confirm: boolean }
+  | { type: "mapAccountPerson"; accountId: string; workspaceId: string; personId: string }
 
 export type AccessMode = "demonstration" | "account" | "denied"
 

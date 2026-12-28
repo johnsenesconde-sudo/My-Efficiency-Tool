@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { ChevronRight, Link2, Plus, Shield, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import type { AccountAction, AccountAuditEvent, AccountProfile, InvitationRecord, PlatformRole, ProductPermission, WorkspaceAssignment } from "@/accounts/types"
+import type { AccountAction, AccountAuditEvent, AccountProfile, InvitationRecord, PersonMappingReport, PlatformRole, ProductPermission, WorkspaceAssignment } from "@/accounts/types"
 import { PERMISSION_LABELS, PLATFORM_ROLES, PRODUCT_PERMISSIONS, ROLE_LABELS, STATUS_LABELS, linkingLabel, roleProductCeiling } from "@/accounts/roles"
 import { SuperAdminSetup } from "@/accounts/super-admin-setup"
 import { TestAccountCenter } from "@/accounts/test-account-center"
@@ -24,6 +24,8 @@ type DirectoryPayload = {
   authUserDirectory?: { available: boolean; reason: string }
   accounts?: AccountProfile[]
   assignments?: WorkspaceAssignment[]
+  mappingReports?: PersonMappingReport[]
+  workspacePeople?: { id: string; clientId: string; name: string; role: string; teamRole: string }[]
   invitations?: InvitationRecord[]
   teamRequests?: TeamMemberRequest[]
   provisioning?: { mode: string; liveAvailable: boolean; reason: string }
@@ -52,6 +54,8 @@ export function AccountAdministration({ accessToken }: { accessToken: string }) 
   const [role, setRole] = useState("")
   const [accounts, setAccounts] = useState<AccountProfile[]>([])
   const [assignments, setAssignments] = useState<WorkspaceAssignment[]>([])
+  const [mappingReports, setMappingReports] = useState<PersonMappingReport[]>([])
+  const [workspacePeople, setWorkspacePeople] = useState<{ id: string; clientId: string; name: string; role: string; teamRole: string }[]>([])
   const [audit, setAudit] = useState<AccountAuditEvent[]>([])
   const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -85,6 +89,8 @@ export function AccountAdministration({ accessToken }: { accessToken: string }) 
     if (!body.ok) throw new Error(body.error || "Unable to load accounts.")
     setAccounts(body.accounts ?? [])
     setAssignments(body.assignments ?? [])
+    setMappingReports(body.mappingReports ?? [])
+    setWorkspacePeople(body.workspacePeople ?? [])
     setAudit(body.audit ?? [])
     setWorkspaces(body.workspaces ?? [])
     setBootstrapComplete(Boolean(body.bootstrapComplete))
@@ -122,6 +128,8 @@ export function AccountAdministration({ accessToken }: { accessToken: string }) 
     }
     setAccounts(body.accounts ?? [])
     setAssignments(body.assignments ?? [])
+    setMappingReports(body.mappingReports ?? mappingReports)
+    setWorkspacePeople(body.workspacePeople ?? workspacePeople)
     setAudit(body.audit ?? [])
     setWorkspaces(body.workspaces ?? workspaces)
     setBootstrapComplete(Boolean(body.bootstrapComplete))
@@ -147,6 +155,9 @@ export function AccountAdministration({ accessToken }: { accessToken: string }) 
       account={selected}
       workspaces={workspaces}
       assignments={assignments}
+      mappingReports={mappingReports.filter((row) => row.accountId === selected.id)}
+      workspacePeople={workspacePeople}
+      onMapPerson={(workspaceId, personId) => void run({ type: "mapAccountPerson", accountId: selected.id, workspaceId, personId }, "Account mapped to the selected workspace person.")}
       audit={audit}
       identity={identity}
       directoryBlocked={directoryBlocked}
@@ -407,6 +418,9 @@ function AccountDetail({
   account,
   workspaces,
   assignments,
+  mappingReports,
+  workspacePeople,
+  onMapPerson,
   audit,
   identity,
   directoryBlocked,
@@ -430,6 +444,9 @@ function AccountDetail({
   account: AccountProfile
   workspaces: WorkspaceOption[]
   assignments: WorkspaceAssignment[]
+  mappingReports: PersonMappingReport[]
+  workspacePeople: { id: string; clientId: string; name: string; role: string; teamRole: string }[]
+  onMapPerson: (workspaceId: string, personId: string) => void
   audit: AccountAuditEvent[]
   identity: VerifiedIdentity | null
   directoryBlocked: string
@@ -504,6 +521,38 @@ function AccountDetail({
             {workspaceName(workspaces, row.workspaceId)} staff: CSM {row.csmAccountIds.join(", ") || "none"} · VA {row.vaAccountIds.join(", ") || "none"}
           </p>
         ))}
+      </section>
+
+      <section className="grid gap-2">
+        <h3 className="text-sm font-medium">Workspace person mapping</h3>
+        <p className="text-sm text-[var(--ink-soft)]">Authenticated accounts act as a specific workspace person. Ambiguous legacy matches are reported and are not guessed.</p>
+        {mappingReports.length === 0 ? <p className="text-sm text-[var(--ink-soft)]">No workspace mapping is available for this account.</p> : mappingReports.map((report) => {
+          const person = workspacePeople.find((row) => row.id === report.personId)
+          return (
+            <div key={`${report.accountId}:${report.workspaceId}`} className="rounded-2xl border border-[var(--line)] p-3 text-sm">
+              <p className="font-medium">{workspaceName(workspaces, report.workspaceId)}</p>
+              <p>Status: {report.status}{person ? ` · ${person.name}` : ""}</p>
+              {report.reason ? <p className="text-[var(--ink-soft)]">{report.reason}</p> : null}
+              {report.status !== "mapped" ? (
+                <label className="mt-2 grid gap-1">
+                  Map to workspace person
+                  <select
+                    className={fieldClass}
+                    defaultValue=""
+                    onChange={(event) => {
+                      if (event.target.value) onMapPerson(report.workspaceId, event.target.value)
+                    }}
+                  >
+                    <option value="">Select a person</option>
+                    {workspacePeople.filter((row) => report.candidatePersonIds.includes(row.id)).map((row) => (
+                      <option key={row.id} value={row.id}>{row.name} · {row.id}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            </div>
+          )
+        })}
       </section>
 
       <section className="grid gap-2">

@@ -179,11 +179,18 @@ export function relatedNotifications(state: OsState, relatedId: string, clientId
   )
 }
 
+export function notificationBelongsToActor(state: OsState, row: { role: OsState["perspective"]; userId: string }) {
+  if (row.userId === "account-request") return Boolean(state.accessAccountId || !state.actingPersonId)
+  if (state.actingPersonId) return row.userId === state.actingPersonId
+  if (state.accessAccountId) return false
+  return row.role === state.perspective
+}
+
 export function visibleNotifications(state: OsState) {
   return state.notifications.filter((row) =>
     row.clientId === state.selectedClientId
-    && row.role === state.perspective
-    && notificationDelivered(row),
+    && notificationDelivered(row)
+    && notificationBelongsToActor(state, row),
   )
 }
 

@@ -1,3 +1,4 @@
+import { seedPersonMappings } from "./person-mapping.ts"
 import type { AccountDirectory, AccountProfile } from "./types.ts"
 
 const NOW = "2026-12-23T12:00:00.000Z"
@@ -104,6 +105,7 @@ export function seedAccountDirectory(): AccountDirectory {
       { workspaceId: "cd", csmAccountIds: [], vaAccountIds: [] },
     ],
     teamRequests: [],
+    personMappings: seedPersonMappings(),
     invitations: [
       {
         id: "inv-pending",

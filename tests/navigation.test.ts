@@ -95,7 +95,7 @@ test("clients cannot receive AI Automation Center data and VAs only receive appr
   const vaState = projectOsState(seedOsState(), accessFor("sim-va-pr", "auth-va"))
   const csmState = projectOsState(seedOsState(), accessFor("sim-csm", "auth-csm"))
   assert.deepEqual(clientState.automations, [])
-  assert.deepEqual(vaState.automations.map((row) => row.id), ["acquisitions-call-analyst"])
+  assert.deepEqual(vaState.automations.map((row) => row.id), ["acquisitions-call-analyst", "lead-list-enrichment"])
   assert.equal(csmState.automations.length > 0, true)
   assert.equal(clientState.workspaceConfigs.every((row) => row.integrations.length === 0), true)
 })

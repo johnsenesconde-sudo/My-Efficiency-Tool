@@ -127,13 +127,11 @@ export function classifyDnc(fields: Record<string, string>) {
   const notes = `${fields.notes || ""} ${fields.leadnotes || ""} ${fields.remarks || ""} ${consent}`
   const explicitTokens = ["true", "yes", "1", "y", "dnc", "optedout", "on", "restricted", "blocked", "donotcontact", "donotcall", "donotemail", "unsubscribed"]
   const explicitConsent = ["denied", "blocked", "restricted", "notapproved", "optedout", "revoked", "unsubscribed", "donotcontact", "donotcall"]
-  const ambiguousTokens = ["maybe", "pending", "unknown", "possibly", "review", "ask", "later", "unclear"]
   const explicit = dncKeys.some(([, value]) => explicitTokens.includes(keyName(value)) || /\b(do not contact|do not call|do not email|dnc|opt(?:ed)? out|unsubscribe)\b/i.test(value))
     || explicitConsent.includes(keyName(consent))
     || /\b(do not contact|do not call|do not email|dnc|opt(?:ed)? out)\b/i.test(notes)
   const ambiguous = !explicit && (
     dncKeys.some(([, value]) => value && !["false", "no", "0", "n", ""].includes(keyName(value)))
-    || ambiguousTokens.includes(keyName(consent))
     || /\b(do not contact\?|maybe dnc|dnc\?|please stop\?)\b/i.test(notes)
   )
   return { explicit, ambiguous }
@@ -199,6 +197,8 @@ export function defaultLeadMapping(headers: string[]) {
     lead_id: lookup(["leadid", "crmid", "recordid", "id", "contactid"]),
     lead_type: lookup(["leadtype", "contacttype", "leadcategory", "role", "type"]),
     name: lookup(["name", "fullname", "contactname", "ownername", "sellername"]),
+    first_name: lookup(["firstname", "first"]),
+    last_name: lookup(["lastname", "last"]),
     company: lookup(["company", "companyname", "business", "businessname", "organization"]),
     email: lookup(["email", "emailaddress", "contactemail", "businessemail"]),
     phone: lookup(["phone", "phonenumber", "telephone", "businessphone", "mobile"]),
@@ -487,4 +487,70 @@ export function canHandoff(row: EnrichmentRow) {
     && row.lead.permission_state === "source_indicates_permission"
     && row.status !== "restricted"
     && !row.flags.includes("contact_restricted_no_search")
+}
+
+export type LeadManagementRecord = {
+  id: string
+  clientId: string
+  dealId: string
+  address: string
+  seller: string
+  source: string
+  permission: "approved" | "unknown" | "denied"
+  qualified: boolean
+  stage: string
+}
+
+function normalizeAddress(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+}
+
+export function appendApprovedLeads(
+  existing: LeadManagementRecord[],
+  clientId: string,
+  runId: string,
+  rows: EnrichmentRow[],
+) {
+  const leads = existing.map((row) => ({ ...row }))
+  const added: LeadManagementRecord[] = []
+  const skipped: { row_id: string; reason: string }[] = []
+  for (const row of rows) {
+    if (row.review.decision !== "approved") {
+      skipped.push({ row_id: row.row_id, reason: "not_approved" })
+      continue
+    }
+    if (!canHandoff(row)) {
+      skipped.push({
+        row_id: row.row_id,
+        reason: row.lead.permission_state === "restricted" || row.status === "restricted" || row.flags.includes("contact_restricted_no_search")
+          ? "restricted_contact"
+          : "permission_not_approved",
+      })
+      continue
+    }
+    const id = row.lead.lead_id.trim() || `L-ENR-${runId.slice(-8)}-${row.row_id}`
+    if (leads.some((lead) => lead.clientId === clientId && lead.id === id)) {
+      skipped.push({ row_id: row.row_id, reason: "existing_lead_id" })
+      continue
+    }
+    const address = row.lead.property_address || row.original.address
+    if (address && leads.some((lead) => lead.clientId === clientId && normalizeAddress(lead.address) === normalizeAddress(address))) {
+      skipped.push({ row_id: row.row_id, reason: "existing_address" })
+      continue
+    }
+    const record: LeadManagementRecord = {
+      id,
+      clientId,
+      dealId: "",
+      address,
+      seller: row.original.name || row.original.company || id,
+      source: row.lead.lead_source || "Lead List Enrichment",
+      permission: "approved",
+      qualified: false,
+      stage: "New Lead",
+    }
+    leads.push(record)
+    added.push(record)
+  }
+  return { leads, added, skipped, outreachAllowed: false as const }
 }

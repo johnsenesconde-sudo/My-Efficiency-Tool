@@ -2,8 +2,10 @@ import { randomBytes } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { applyAccountAction } from "../src/accounts/engine.ts"
+import { applyPersonMapping, migratePersonMappings } from "../src/accounts/person-mapping.ts"
 import { seedAccountDirectory } from "../src/accounts/seed.ts"
 import type { AccessContext, AccountAction, AccountDirectory } from "../src/accounts/types.ts"
+import { loadOsState } from "./reva-os-store.ts"
 
 const FILE = path.resolve(process.cwd(), ".data/reva-accounts.json")
 const TOKEN_FILE = path.resolve(process.cwd(), ".data/account-bootstrap.token")
@@ -13,16 +15,20 @@ function ensureDir() {
 }
 
 export function loadAccountDirectory(): AccountDirectory {
+  let parsed: AccountDirectory
   try {
-    const parsed = JSON.parse(fs.readFileSync(FILE, "utf8")) as AccountDirectory
+    parsed = JSON.parse(fs.readFileSync(FILE, "utf8")) as AccountDirectory
     if (parsed.environment !== "sandbox" || !Array.isArray(parsed.accounts)) return seedAndSave()
-    parsed.teamRequests ??= []
-    parsed.invitations ??= []
-    parsed.audit ??= []
-    return parsed
   } catch {
     return seedAndSave()
   }
+  parsed.teamRequests ??= []
+  parsed.invitations ??= []
+  parsed.audit ??= []
+  const os = loadOsState()
+  const migrated = migratePersonMappings(parsed, os.people, os.clients)
+  if (migrated.changed) saveAccountDirectory(migrated.directory)
+  return migrated.directory
 }
 
 function seedAndSave() {
@@ -40,6 +46,12 @@ export function saveAccountDirectory(directory: AccountDirectory) {
 
 export function mutateAccountDirectory(action: AccountAction, access: AccessContext) {
   const current = loadAccountDirectory()
+  if (action.type === "mapAccountPerson") {
+    const os = loadOsState()
+    const result = applyPersonMapping(current, action, access, os.people, os.clients)
+    if (!result.error) saveAccountDirectory(result.directory)
+    return result
+  }
   const result = applyAccountAction(current, action, access)
   saveAccountDirectory(result.directory)
   return result

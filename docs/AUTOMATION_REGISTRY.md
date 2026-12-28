@@ -28,7 +28,8 @@ V2 contract from the original export:
 
 - Trigger: authenticated POST webhook, path `reva-real-estate-leads/v2`
 - Auth type in the export: `headerAuth`
-- Sticky note header name: `X-REVA-KEY`. Live header acceptance is unverified.
+- Sticky note header name: `X-REVA-KEY`. Live header acceptance is unverified because the production webhook is not registered.
+- On 28 December 2026, unauthenticated GET and POST to `https://n8n-sen.revaglobal.ai/webhook/reva-real-estate-leads/v2` returned HTTP 404: `The requested webhook "POST reva-real-estate-leads/v2" is not registered.` The test URL also returned 404. The remote workflow was not modified or activated.
 - Modes: `normalize_only` and `enrich`
 - Enrich requires `public_business_research_authorized: true`
 - Limits: 200 normalize rows, 10 enrich rows, 2 MB
@@ -45,6 +46,8 @@ V2.1 local fixes, not live-verified:
 - Distinct Firecrawl timeout, credential, and rate-limit errors
 
 Lead Enrichment and Contact Verification is now registered as Lead List Enrichment V2.
+
+On 28 December 2026, local Mock classification was updated so Contact Permission `Unknown` is not treated as ambiguous DNC. The V2.1 export still contains the older consent check. Connected Test remains blocked while POST `reva-real-estate-leads/v2` is unregistered.
 
 ## Dead Lead Reactivation
 

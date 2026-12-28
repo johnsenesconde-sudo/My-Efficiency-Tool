@@ -6,27 +6,37 @@ Copy everything below this line into a new ChatGPT session. It contains no secre
 
 You are continuing work on the Efficiency Tool / REVA Real Estate OS project. Read this entire handoff before proposing changes. Do not invent APIs, tables, credentials, webhook results, or test outcomes. If a fact is marked unverified, keep it unverified. If a document conflicts with current source code or a verified test, the source code and verified test win.
 
-This pack was updated on 28 December 2026 after Lead List Enrichment local integration. Previous packs are stale where they said Lead Enrichment was not registered, where they said the suite was 235 tests, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
+This pack was updated on 28 December 2026 after the Tasks and Collaboration UI redesign. Previous packs are stale where they said the suite was 268, 260, 249, 248 or 246 tests, where they said tasks and notifications still used only sandbox role personas, where they said the Real Estate OS hash was `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A` or `CCFF6B5C2BB3F26864238696CB3E81BE4A77306A22508B9488FC171DFE7FBB6D`, where they said notifications were 37 or 45, where they said Lead Enrichment Mock treated Contact Permission Unknown as ambiguous DNC, where they said re-submitting a lead list had no confirmation control, where they said Lead Enrichment was not registered, where they said the suite was 244 tests, where they said approved handoff only prepared flags, where they said `N8N_LEAD_ENRICHMENT_KEY` was missing, where they said HEAD was `f29efa6`, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
 
 Current facts:
 
-- Automated suite: 244 tests after Lead List Enrichment
-- Lead List Enrichment Mock mode is local. Connected Test and live n8n are unverified. V2.1 was not imported or activated.
+- Automated suite: 275 tests after the Tasks and Collaboration UI redesign
 - `npm run lint` completed with existing warnings
-- `npm run build` succeeded on this handoff pass
+- `npm run build` succeeded after the Tasks and Collaboration UI redesign
+- Tasks and Collaboration now shows one compact row per workspace task ID. Review details, comments, and history live in a details drawer. The old duplicated Task Review list and expanded task cards were removed from that page.
+- Full audit report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`. Overall signed-in product validation remains incomplete. The audit itself did not sign in.
+- Lead List Enrichment Mock mode is local. On 28 December 2026 at about 1:11 PM ET, production GET and POST to `/webhook/reva-real-estate-leads/v2` still returned HTTP 404 because n8n reported the webhook is not registered. `.env.local` contains `N8N_LEAD_ENRICHMENT_KEY` and `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE=production`. The key value is not in this pack. The owner still needs to paste that same key into the n8n Header Auth credential and activate the tested workflow. The remote workflow was not modified or activated by the agent.
+- Local Mock classification no longer treats Contact Permission Unknown as ambiguous DNC. The local V2.1 n8n export still does. Do not overwrite V2 or V2.1.
+- Re-submitting the same lead list is blocked until the user confirms reprocessing. The earlier result stays in Execution history.
+- `.data/lead-enrichment/index.json` currently has 5 PurchRock runs. The latest run, `ler-1655d1a2-5d8f-408b-9029-b86fd69af528` at `2026-12-28T18:15:35.766Z`, is Mock Normalize Only, completed, `review_required`, 10 reviewed, 6 normalized, 2 possible duplicate-review, 2 restricted, 3 missing-contact rows, 2 unknown permission, `no_outreach_performed: true`. That store evidence matches the sample expectations. The agent did not independently watch the signed-in click path.
 - Local account store: `.data/reva-accounts.json`
 - Super Admin bootstrap: complete
 - Live directory: 11 accounts, 5 linked Auth users, 6 unlinked synthetic accounts
 - Owner approved the live Supabase project for three designated test accounts, then later approved one additional Super Admin Auth user
 - Those three test Auth users were created and linked
-- Super Admin `super-admin-robert-mendoza` / `robert.mendoza@revaglobal.com` was created and linked on 28 December 2026. First sign-in must change the temporary password. The password is not stored
+- Super Admin `super-admin-robert-mendoza` / `robert.mendoza@revaglobal.com` was created and linked on 28 December 2026. Local `mustChangePassword` is now false. The password is not stored
 - Passwords are not stored in this pack, docs, or the account JSON
 - Original Super Admin `owner-super-admin` was not changed
 - The owner confirmed that CSM, VA, and Client test accounts can sign in
 - Audit records show a later local recovery password update for CSM Test Account `sim-csm` at `2026-12-23T22:38:54.166Z`. The previous CSM password should be treated as stale. The new password is not stored and must not be invented
 - VA and Client test-account passwords were not changed by that local recovery event
 - Signed-in role menus were not independently verified in the agent browser
-- Real Estate OS hash: `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`
+- Real Estate OS hash at this handoff: `C40EAB8E226D74D1E1D700287C3998E0471BF9AF059AF7E351D1EBF4D1643711`. This pass did not write the store. The hash changed after the earlier mapping handoff because signed-in UAT continued.
+- Account store hash at this handoff: `F195DC93D0BB8264D8EC1CC1075DB10907321AE621B4460DB795829E2D3BF834`. This pass did not write the account store. Super Admin records `owner-super-admin` and `super-admin-robert-mendoza` remain present. Passwords and Auth ids were not changed by this pass.
+- Live `T-nhnra6` “UAT — Account Collaboration.” was later observed as Revision Required, created by `pr-client`, assigned to `pr-va-acq`, waiting on VA. That later status change was not made by this redesign pass.
+- CSM revision of that Client-designated task is denied. The CSM can revise a CSM-created submitted task. Shared review UI now shows the submission and names the designated reviewer.
+- Account-mode collaboration now maps authenticated accounts to workspace people. `sim-client-pr` → `pr-client`, `sim-va-pr` → `pr-va-acq`, `sim-csm` → `pr-csm` and `nl-csm`. `sim-multi` on PurchRock is ambiguous and was not guessed. `sim-team-pr` is unmapped because no `client_user` person exists.
+- The OS hash changed after the audit hash `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A`. Current snapshot still has the original 7 leads. Notifications are now 49. The agent did not reset the store. The exact signed-in actions that changed the hash were not independently observed.
 - Client Workspaces UAT remains **FAIL**
 - Nothing in this work was committed, pushed, or deployed
 
@@ -40,6 +50,7 @@ Local Vite + React + TypeScript app named Efficiency (`package.json` name `effic
 - Acquisitions Call Analyst V2.0 testing console.
 - Email Assistant for mailbox review and unsent drafts.
 - Real Estate OS sandbox, including Client Workspaces.
+- Lead List Enrichment under Lead Management and, for authorized roles, AI Automation Center / AI Tools.
 - Local Account Administration, My Profile, Test Accounts, Forgot Password, and recovery simulation.
 
 What it is not:
@@ -51,6 +62,7 @@ What it is not:
 - Command Center data is browser `localStorage`, not Supabase.
 - Real Estate OS sandbox data is `.data/reva-os.json`, not Supabase.
 - Account records are `.data/reva-accounts.json`, not Supabase tables.
+- Lead Enrichment runs are `.data/lead-enrichment/`, not Supabase.
 - Client / VA / CSM switching is a demonstration perspective. It does not replace sign-in. In account mode, perspective switching is disabled.
 - Local recovery password apply is a localhost-only owner-approved test path. It is not production self-service recovery.
 
@@ -61,15 +73,14 @@ What it is not:
 - App URL: `http://127.0.0.1:1234/`
 - Vite: host `127.0.0.1`, port `1234`, `strictPort: true`
 - Git branch: `Sandbox`
-- HEAD commit: `f29efa6` Save Client Workspaces sandbox work so review can continue on Sandbox.
+- HEAD commit: `c5fca5c` Save Lead List Enrichment local integration and workflow exports on Sandbox.
 - Working tree is dirty and uncommitted. Do not commit, push, merge, or deploy unless the user explicitly asks.
 
-Verified on 23 December 2026, this handoff pass:
+Verified on 28 December 2026, this handoff pass:
 
-- Port 1234 owner: Vite from `C:\Users\Admin\Desktop\AI Project`
+- Port 1234 owner: PID 12324, Vite from `C:\Users\Admin\Desktop\AI Project\node_modules\vite\bin\vite.js --host 127.0.0.1 --port 1234 --strictPort`
 - Homepage returned HTTP 200
-- Unauthenticated `/api/accounts/me`, `/api/accounts/directory`, and `/api/reva-os/state` returned 401
-- Agent browser last showed Sign in / recovery screens. No credentials were invented.
+- Agent browser last showed Sign in. No credentials were invented.
 
 ## 3. Local-only and approval rules
 
@@ -87,17 +98,19 @@ Do not do any of the following without explicit user approval:
 - Apply `supabase/migrations/20261223160000_account_access.sql`
 - Create any live Auth user other than the three designated test accounts, unless the owner explicitly approves another named account
 - Modify the Super Admin account `owner-super-admin` / `johnsen.esconde@revaglobal.com`
-- Reset `.data/reva-os.json` or `.data/reva-accounts.json`
+- Reset `.data/reva-os.json`, `.data/reva-accounts.json`, or `.data/lead-enrichment/`
 - Undo Super Admin bootstrap
 - Change hosted Supabase Site URL, redirect allowlist, recovery template, SMTP, or Auth password policy
 - Send a live recovery email
 - Change VA or Client test-account passwords unless the owner asks
+- Trigger paid Lead Enrichment / Firecrawl research
+- Run Lead Enrichment Connected Test until the owner approves a synthetic Normalize Only request after the webhook is active
 
 Secrets stay in server-side environment files. Never print secret values. Never put the service-role key in a `VITE_` variable.
 
 ## 4. Tech stack and versions
 
-Verified from `package.json` and `npm ls --depth=0` on 23 December 2026:
+Verified from `package.json` and `npm ls --depth=0` on 28 December 2026:
 
 - Node.js v26.15.0
 - npm 11.21.3
@@ -137,6 +150,7 @@ Vite plugins in `vite.config.ts`:
 - `@tailwindcss/vite`
 - `deadLeadPlugin`
 - `acquisitionsPlugin`
+- `leadEnrichmentPlugin`
 - `revaOsPlugin`
 - `accountPlugin`
 
@@ -151,7 +165,7 @@ npm run lint
 npm run build
 ```
 
-This handoff pass: `npm test` 232 passed, `npm run lint` completed with existing warnings, `npm run build` succeeded.
+Latest verified commands on 28 December 2026: `npm test` 249 passed, `npm run lint` completed with existing warnings, `npm run build` succeeded.
 
 ## 5. Environment variable names only
 
@@ -167,6 +181,8 @@ Present and set in `.env.local` on this pass. Values are omitted:
 - `ACCOUNT_PROVISIONING_APPROVED`
 - `ACCOUNT_LIVE_PROJECT_TEST_ACCOUNTS_APPROVED`
 - `SUPABASE_SERVICE_ROLE_KEY`
+- `N8N_LEAD_ENRICHMENT_KEY`
+- `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE`
 
 Also named in `.env.example`, not necessarily set:
 
@@ -197,7 +213,6 @@ Protected Super Admin:
 - Email: `johnsen.esconde@revaglobal.com`
 - Role: Super Admin
 - Status: Active
-- Workspaces: PurchRock, Northline, Cedar Demo
 - Linked: yes
 - Do not change id, Auth user id, email, password, role, permissions, memberships, or status
 
@@ -208,10 +223,10 @@ Additional Super Admin created on 28 December 2026 after owner approval:
 - Role: Super Admin
 - Status: Active
 - Linked: yes
-- First sign-in must change the temporary password
+- Local `mustChangePassword` is now false
 - Password was not stored
 
-Designated test accounts, live snapshot 23 December 2026:
+Designated test accounts:
 
 | Account | Local id | Email | Role | Workspaces | Status | Auth | Password status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -267,7 +282,7 @@ Role ceilings:
 
 Account-mode Real Estate OS maps roles to perspectives: VA -> va, CSM/Super Admin -> csm, Client roles -> client. The browser cannot switch perspective in account mode.
 
-Account-to-person mapping is still role/workspace based. Real Estate OS tasks and notifications use sandbox people such as `pr-client` Maya Chen, `pr-va-acq` Jordan Hale, and `pr-csm` Alex Rivera. They are not yet keyed to the new Auth account ids. Signed-in collaboration across the three test logins is unverified.
+Account-mode collaboration maps authenticated accounts to workspace people. `sim-client-pr` acts as `pr-client`, `sim-va-pr` as `pr-va-acq`, and `sim-csm` as `pr-csm`. A Client-created task stays a Client review. A CSM-created task stays a CSM review. Signed-in collaboration across the three test logins is unverified in the agent browser. The owner is currently running that UAT and reported a CSM revision failure on Client-created `T-nhnra6`.
 
 Important files:
 
@@ -309,6 +324,47 @@ Important files:
 11. Owner approved applying a typed local-recovery password to the three designated test accounts only. Super Admin stays protected. Suite 232.
 12. Audit now shows one local recovery password update for `sim-csm`. The agent did not perform that live password change. The new CSM password is unknown to this pack.
 13. Password recovery security hardening removed unauthenticated password changes. Recovery simulation no longer changes Auth passwords. Suite 235. Direct unauthenticated requests to the old local reset endpoint returned 401.
+14. Additional Super Admin `super-admin-robert-mendoza` was created after owner approval. Original Super Admin was not changed.
+
+## 7c. Recent Lead List Enrichment work
+
+1. Original n8n export preserved at `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2.json`.
+2. Local V2.1 candidate written beside it at `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2_1.json`. It was not imported or activated by the agent.
+3. Local module added under Lead Management and AI Automation Center, sharing `/api/lead-enrichment/` routes.
+4. Mock path, CSV/XLSX preview, Normalize Only, Business Enrichment, Process Lead List, results dashboard, review queue, CSV download, and execution history were added.
+5. Approved handoff now appends Lead Management records without overwrite or outreach.
+6. Super Admin, CSM, VA, and Client permission checks were added and covered by automated tests. Suite 246.
+7. A local `N8N_LEAD_ENRICHMENT_KEY` was generated and stored in `.env.local`. The value is not in this pack.
+8. Live Connected Test is still blocked because n8n reports the production webhook is not registered.
+9. Full system functional audit found that Contact Permission `Unknown` was treated as ambiguous DNC. Local Mock classification was fixed. Sample fixture: `tests/fixtures/REVA_Lead_Enrichment_Sample_10_Leads.csv`. Suite 248.
+10. First Name and Last Name now appear in default header mapping.
+11. Re-submitting the same list was blocked with “Confirm reprocessing,” but the UI had no confirmation control. The screen now shows **I confirm reprocessing this previously submitted lead list** and **Reprocess Lead List**, and sends `reprocess_authorized`. Suite 249.
+12. Latest local Mock Normalize Only run of 10 rows completed with the expected sample counts and no outreach.
+
+## 7d. Full system functional audit, 28 December 2026
+
+Report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
+
+Audit inventory: 122 functions. 108 tested. 69 PASS. 7 FAIL. 3 FIXED. 14 BLOCKED. 14 NOT IMPLEMENTED. 15 UNVERIFIED.
+
+The application is not fully functioning as intended. Strongest local evidence: public auth gates, unauthenticated 401s, engine-tested Client Workspaces / collaboration / workflow / notifications, and Mock Lead Enrichment.
+
+Confirmed remaining gaps:
+
+- Signed-in UI was blocked in the agent browser
+- Lead Management does not consume published business rules
+- Lead Management has no create, search, assign, qualify, or convert-to-deal controls
+- Underwriting shows asking price only; no ROI calculation
+- Document Center uploads synthetic textarea text, not a real file
+- Deal creation / Universal Deal ID generator is not implemented
+- Engine mapping now binds authenticated accounts to workspace people. Signed-in confirmation of that mapping is still outstanding
+- Lead Enrichment production webhook is not registered
+- V2.1 n8n export still treats unknown consent as ambiguous DNC
+- No production scheduler, RLS, or production multi-tenant authorization
+- Follow-Up Assistant is not implemented
+- Ten placeholder automations remain Not Implemented
+
+A controlled demonstration is possible only as a labeled local sandbox walkthrough with the owner signing in. The product is not production-ready.
 
 ## 7a. Role-based navigation
 
@@ -348,21 +404,32 @@ Security rules already implemented:
 - Suspended accounts stay denied after a recovery audit event
 - Email Assistant and n8n are not used for recovery mail
 
+Public audit checks on 28 December 2026:
+
+- Invalid sign-in showed a generic failure
+- Direct hashes `#/command/overview`, `#/reva/leads`, and `#/email/overview` stayed on Sign in
+- Recovery simulation opened without sending mail
+- A short recovery password was rejected
+- Unauthenticated private APIs returned 401
+
 ## 8. Real Estate OS current state
 
 Local store: `.data/reva-os.json`
 
 This handoff read the file and did not write it.
 
-- Hash: `6989521223FD021DB8009804F25908C15441996220EA0E1FD57825A00A897272`
+- Hash: `EDDAAAE6B4A8D9A04148578A22879CE0D5FDB99771212AE91B5FB615C379485F`
 - `selectedClientId`: `purchrock`
 - Store perspective field: `csm`
 - `simulatedNow`: `2026-12-22T00:00:00.000Z`
 - Clients: PurchRock Demo, Northline Demo, Cedar Demo
 - Tasks: 8
-- Notifications: 33
+- Leads: 7 (`L-PR-001` through `L-PR-006`, `L-NL-001`)
+- Deals: 7
+- Notifications: 49
+- Automations: 13, including `lead-list-enrichment`
 
-Implemented locally and engine-tested, signed-in UI still unverified:
+Implemented locally and engine-tested, signed-in UI still unverified in the agent browser:
 
 - Workspace isolation and permissions matrix
 - Task assignment, VA submission, reviewer revision, approval
@@ -399,12 +466,31 @@ Dead Lead and Acquisitions:
 - HTTP success is not a passed automation test
 - Live n8n passes remain unverified in current status docs
 
+Lead List Enrichment:
+
+- Shared module under Lead Management and, for Super Admin, CSM, and the PurchRock acquisition VA, AI Automation Center / AI Tools
+- Authenticated local `/api/lead-enrichment/` routes: status, preview, run, runs, download, review, handoff
+- Mock mode is the safe local path
+- Connected Test POSTs JSON `sheets` to `/webhook/reva-real-estate-leads/v2` with server-only `X-REVA-KEY`
+- On 28 December 2026 the production webhook still returned HTTP 404, not registered
+- `N8N_LEAD_ENRICHMENT_KEY` is set in `.env.local`. Do not print the value
+- Owner still needs to put the same key in the n8n Header Auth credential as `X-REVA-KEY` and activate the tested workflow
+- Duplicate fingerprint protection remains. Completed or in-flight runs of the same workspace + mode + sheet content require `reprocess_authorized: true`
+- Approved handoff appends Lead Management records and does not overwrite existing leads or send outreach
+- Sample CSV expectations after local Mock Normalize Only: 10 total, 6 normalized, 2 duplicate-review, 2 restricted, 3 missing or invalid contact, 2 shared-property records, 2 unknown permission, no outreach
+- Beginner UAT steps are in `docs/TESTING.md`
+- Files: `src/reva-os/lead-enrichment.tsx`, `src/reva-os/lead-enrichment-core.ts`, `src/reva-os/lead-enrichment-access.ts`, `server/lead-enrichment-plugin.ts`, `server/lead-enrichment-store.ts`, `tests/lead-enrichment.test.ts`, `tests/fixtures/REVA_Lead_Enrichment_Sample_10_Leads.csv`
+- Local workflow exports: `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2.json` and `docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2_1.json`
+- Limits: 200 Normalize Only rows, 10 Business Enrichment rows, 2 MB
+- Modes: `normalize_only` and `enrich`
+- Enrich requires `public_business_research_authorized: true`
+
 Five9:
 
 - Local relay `POST /api/integrations/five9/events`
 - Prepared Edge Function `five9-events` is not deployed
 
-Do not trigger live automations, inbox scans, or n8n from a context-only request.
+Do not trigger live automations, inbox scans, paid enrichment, or n8n from a context-only request.
 
 ## 10. Tests
 
@@ -421,36 +507,36 @@ Current suite files:
 - `tests/reva-os.test.ts`
 - `tests/reva-os-workspaces.test.ts`
 - `tests/reva-os-tasks.test.ts`
+- `tests/reva-os-task-workspace.test.ts`
 - `tests/reva-os-review.test.ts`
+- `tests/reva-os-csm-revision.test.ts`
 - `tests/reva-os-feedback.test.ts`
 - `tests/reva-os-permissions.test.ts`
 - `tests/reva-os-workflow.test.ts`
 - `tests/reva-os-notifications.test.ts`
 - `tests/reva-os-readiness.test.ts`
 - `tests/reva-os-uat.test.ts`
+- `tests/lead-enrichment.test.ts`
 
-Account and recovery tests are fixture/mocked tests. They are not signed-in proof that the three test logins work, and they are not proof of real recovery-email delivery.
+Account and recovery tests are fixture/mocked tests. They are not signed-in proof that the three test logins work, and they are not proof of real recovery-email delivery. Passing automated tests is not proof that the signed-in UI works.
 
 ## 11. Current dirty tree
 
+Current uncommitted changes on top of `c5fca5c`:
+
 Modified:
 
-- `.env.example`, `AGENTS.md`, `package.json`, `vite.config.ts`
-- `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`, `docs/CHATGPT_HANDOFF.md`, `docs/CLIENT_WORKSPACES_UAT.md`, `docs/DESIGN_SYSTEM.md`, `docs/IMPLEMENTATION_PROGRESS.md`, `docs/PROJECT_STATUS.md`, `docs/REAL_ESTATE_OS_ARCHITECTURE.md`, `docs/TESTING.md`
-- `server/acquisitions-plugin.ts`, `server/dead-lead-plugin.ts`, `server/reva-os-plugin.ts`, `server/reva-os-store.ts`
-- `src/App.tsx`
-- `src/reva-os/engine.ts`, `src/reva-os/os-overview.tsx`, `src/reva-os/os-toolbar.tsx`, `src/reva-os/permissions.ts`, `src/reva-os/reva-os.tsx`, `src/reva-os/types.ts`, `src/reva-os/workspaces.tsx`
-- `src/shell/app-frame.tsx`, `src/shell/navigation.ts`, `src/shell/use-desk.ts`, `src/shell/use-sync.ts`, `src/shell/workspace.tsx`
+- `docs/ARCHITECTURE.md`, `docs/AUTOMATION_REGISTRY.md`, `docs/CHANGELOG.md`, `docs/CHATGPT_HANDOFF.md`, `docs/CLIENT_WORKSPACES_UAT.md`, `docs/IMPLEMENTATION_PROGRESS.md`, `docs/PROJECT_STATUS.md`, `docs/REAL_ESTATE_OS_ARCHITECTURE.md`, `docs/TESTING.md`
+- `server/lead-enrichment-plugin.ts`
+- `src/accounts/navigation.ts`
+- `src/reva-os/lead-enrichment-core.ts`, `src/reva-os/lead-enrichment.tsx`, `src/reva-os/migrate.ts`, `src/reva-os/reva-os.tsx`, `src/reva-os/seed.ts`
+- `tests/lead-enrichment.test.ts`, `tests/navigation.test.ts`
 
 Untracked:
 
-- `.cursor/skills/in-your-own-words/`
-- `docs/ACCOUNT_ARCHITECTURE.md`, `docs/ACCOUNT_BOOTSTRAP.md`, `docs/ACCOUNT_LIFECYCLE.md`, `docs/ACCOUNT_PERMISSIONS.md`, `docs/ACCOUNT_SECURITY_CHECKLIST.md`, `docs/ACCOUNT_TEST_SCENARIOS.md`
-- `server/account-plugin.ts`, `server/account-store.ts`, `server/auth-provisioning.ts`, `server/auth.ts`, `server/product-access.ts`
-- `src/accounts/`
+- `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`
+- `tests/fixtures/`
 - `supabase/.temp/`
-- `supabase/migrations/20261223160000_account_access.sql`
-- `tests/accounts.test.ts`, `tests/accounts-phase2.test.ts`, `tests/accounts-test-logins.test.ts`, `tests/navigation.test.ts`, `tests/recovery.test.ts`
 
 `.data/` and `.env.local` are gitignored.
 
@@ -461,10 +547,14 @@ The owner confirmed the three designated test accounts can sign in. Forgot Passw
 1. Sign in as CSM Test Account with the current password. The previous CSM password is stale after the local recovery update. Confirm Assigned Client Workspaces, AI Automation Center monitoring, PurchRock and Northline, and no Command Center / Email Assistant / Account Administration.
 2. Sign in as VA Test Account and confirm My Tasks, My Submissions, AI Tools, PurchRock-only scope, and no Transaction Coordination or testing consoles.
 3. Sign in as Client Test Account and confirm Company Profile, no AI Automation Center, and denial of `#/reva/automations`.
-4. Exercise Client assign -> VA submit -> reviewer revision -> VA sees comments -> notifications, using existing PurchRock records. Do not reset the store.
+4. Exercise Client assign -> VA submit -> Client revision -> VA sees comments -> notifications. For the CSM path, use a CSM-assigned task. On Client-created `T-nhnra6`, the CSM should see Maya Chen named as the designated reviewer. Do not reset the store. Do not mark signed-in collaboration UAT passed until the owner completes the manual test.
 5. Confirm Super Admin still signs in and still has Account Administration.
-6. After approval, configure hosted Supabase recovery redirects for the local Efficiency URL. Do not use `example.test` addresses for real mail. Do not send recovery mail until an owner-approved mailbox is named.
-7. After that mailbox test, confirm the recovered account still has the same role and workspaces, and that Super Admin was not changed.
+6. Continue Lead List Enrichment signed-in UAT with Mock and Normalize Only. If the same list was already processed, confirm reprocessing. Do not run paid enrichment.
+7. After approval, paste the existing `N8N_LEAD_ENRICHMENT_KEY` from `.env.local` into the n8n Header Auth credential as `X-REVA-KEY`, activate the already tested Lead List Enrichment workflow without overwriting it, then run one synthetic Normalize Only Connected Test. Align a new local n8n export with the Unknown-permission DNC fix; do not overwrite V2 or V2.1.
+8. After approval, configure hosted Supabase recovery redirects for the local Efficiency URL. Do not use `example.test` addresses for real mail. Do not send recovery mail until an owner-approved mailbox is named.
+9. After that mailbox test, confirm the recovered account still has the same role and workspaces, and that Super Admin was not changed.
+10. Complete the signed-in account-identity checklist in `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`. Engine mapping is in place. Do not mark signed-in UAT passed without evidence.
+11. Decide whether Lead Management should consume published business rules and gain create/search/assign/qualify actions.
 
 Do not invent credentials. Do not print passwords. Do not create more Auth users. Do not modify Super Admin.
 
@@ -473,15 +563,21 @@ Do not invent credentials. Do not print passwords. Do not create more Auth users
 - The owner confirmed the three test accounts can sign in. Signed-in role menus were not independently verified in the agent browser
 - CSM Test Account password was updated by local recovery. The new password is not in this pack
 - Signed-in Client Workspaces UAT remains FAIL
-- Account-to-person mapping still uses sandbox role personas
+- Signed-in confirmation of account-to-person mapping is outstanding. Engine mapping is implemented. `sim-multi` on PurchRock remains ambiguous until a Super Admin records an explicit mapping
+- Signed-in confirmation of the CSM revision UI repair is outstanding. Engine tests passed. The agent browser showed Sign in
+- Signed-in confirmation of the redesigned Tasks and Collaboration page is outstanding. Automated workspace tests passed. The agent browser showed Sign in
 - Applied RLS, MFA, and production multi-tenant authorization are not done
 - Proposed account SQL was not applied
 - Live n8n Dead Lead / Acquisitions passes remain unverified
+- Lead List Enrichment production webhook is still not registered. The local key is set. Connected Test cannot succeed until the tested workflow is active and the same key is saved in n8n Header Auth
+- Signed-in Lead Enrichment UI remains unverified in the agent browser. Local run history shows a later completed Mock Normalize Only sample run
+- Full system functional audit on 28 December 2026 did not sign in. Public auth gates passed. Signed-in module UI remains unverified
 - Five9 Edge Function is not deployed
 - Invitation email sending is not enabled. Recovery mail, if later approved, must come from Supabase Auth. This app and the Email Assistant still must not send email
 - Hosted Supabase recovery Site URL, redirect allowlist, template, SMTP, and provider password policy are unverified
 - Signed-in live recovery completion and real recovery-email delivery are unverified
 - Hosted recovery configuration and a live recovery-session walkthrough remain unverified. Recovery simulation is not a password change
+- Lead Management create/search/assign/qualify/convert, underwriting calculations, deal creation, and real document file upload are not implemented
 
 ## 14. Documents to read
 
@@ -496,4 +592,6 @@ Do not invent credentials. Do not print passwords. Do not create more Auth users
 - `docs/REAL_ESTATE_OS_ARCHITECTURE.md`
 - `docs/CLIENT_WORKSPACES_UAT.md`
 - `docs/AUTOMATION_REGISTRY.md`
+- `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`
 - `docs/CHATGPT_HANDOFF.md`
+- `docs/CHANGELOG.md`

@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { AcquisitionsLab } from "@/command/acquisitions-lab"
 import { DeadLeadLab } from "@/command/dead-lead-lab"
 import { Skeleton } from "@/components/ui/skeleton"
-import { assignmentFeedback, blockedTaskFeedback, currentTaskCollaboration, documentReviewFeedback, latestVaSubmission, taskActivityHistory } from "@/reva-os/collaboration"
-import { actorCanDecideReview, eligibleTaskAssignees, metrics, pendingTaskReviews, visibleNavFor, visibleTaskReviews, workspaceVisiblePendingReviews } from "@/reva-os/engine"
-import { notificationNextAction, notificationStateLabel, relatedNotifications, responsiblePersonName, visibleNotifications } from "@/reva-os/notifications"
+import { currentTaskCollaboration, documentReviewFeedback, latestVaSubmission } from "@/reva-os/collaboration"
+import { metrics, pendingTaskReviews, visibleNavFor, visibleTaskReviews, workspaceVisiblePendingReviews } from "@/reva-os/engine"
+import { ReviewDecisionForm, type RunAction } from "@/reva-os/review-form"
+import { resolveNotificationTaskId } from "@/reva-os/task-workspace"
+import { TasksWorkspace } from "@/reva-os/tasks-workspace"
+import { notificationBelongsToActor, notificationNextAction, notificationStateLabel, relatedNotifications, responsiblePersonName, visibleNotifications } from "@/reva-os/notifications"
 import { hasPermission } from "@/reva-os/permissions"
 import { LeadEnrichmentPanel } from "@/reva-os/lead-enrichment"
 import { OsOverview } from "@/reva-os/os-overview"
@@ -55,6 +58,7 @@ export function RealEstateOs({
   const [state, setState] = useState<OsState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dealId, setDealId] = useState<string | null>(null)
+  const [focusTaskId, setFocusTaskId] = useState<string | null>(null)
   const [dealScopeClientId, setDealScopeClientId] = useState<string | null>(null)
   const [errorScope, setErrorScope] = useState("")
   const [scenario, setScenario] = useState<ScenarioResult | null>(null)
@@ -167,21 +171,26 @@ export function RealEstateOs({
       />
 
       {error ? <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">{error}</p> : null}
+      {state.identityMappingStatus === "ambiguous" || state.identityMappingStatus === "unmapped" ? (
+        <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">
+          {state.identityMappingReason || "This signed-in account is not uniquely mapped to a workspace person. Tasks and notifications stay hidden until a Super Admin records an explicit mapping."}
+        </p>
+      ) : null}
 
       {!canAccessPage(navContext, module) && module !== "overview" ? <p className="reva-panel p-3 text-sm text-[var(--status-bad)]" role="alert">{pageDeniedReason(navContext, module)}</p> : null}
       {module === "overview" && canAccessPage(navContext, "overview") ? <OsOverview state={state} onOpen={setDealId} platformRole={platformRole} /> : null}
       {module === "workspaces" && canAccessPage(navContext, "workspaces") ? <WorkspacesPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
-      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} onOpen={setDealId} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} /> : null}
+      {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} onOpen={setDealId} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
       {module === "acquisitions" && canAccessPage(navContext, "acquisitions") ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} allowConsole={canRunAutomationConsoles(navContext)} /> : null}
       {module === "pipeline" && canAccessPage(navContext, "pipeline") ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
       {module === "underwriting" && canAccessPage(navContext, "underwriting") ? <Underwriting state={state} onOpen={setDealId} /> : null}
       {module === "transactions" && canAccessPage(navContext, "transactions") ? <Transactions state={state} onOpen={setDealId} /> : null}
-      {module === "tasks" && canAccessPage(navContext, "tasks") ? <TasksPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
-      {module === "submissions" && canAccessPage(navContext, "submissions") ? <TasksPanel key={`${state.selectedClientId}:${state.perspective}:submissions`} state={state} run={run} submissionsOnly /> : null}
+      {module === "tasks" && canAccessPage(navContext, "tasks") ? <TasksWorkspace key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} focusTaskId={focusTaskId} onFocusConsumed={() => setFocusTaskId(null)} /> : null}
+      {module === "submissions" && canAccessPage(navContext, "submissions") ? <TasksWorkspace key={`${state.selectedClientId}:${state.perspective}:submissions`} state={state} run={run} submissionsOnly focusTaskId={focusTaskId} onFocusConsumed={() => setFocusTaskId(null)} /> : null}
       {module === "approvals" && canAccessPage(navContext, "approvals") ? <ApprovalsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
       {module === "documents" && canAccessPage(navContext, "documents") ? <DocumentsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
-      {module === "notifications" && canAccessPage(navContext, "notifications") ? <NotificationsPanel state={state} run={run} onOpenModule={onModuleChange} allowedPages={allowed} /> : null}
-      {module === "automations" && canAccessPage(navContext, "automations") ? <AutomationsPanel state={state} accessToken={accessToken} allowConsoles={canRunAutomationConsoles(navContext)} vaTools={platformRole === "va"} /> : null}
+      {module === "notifications" && canAccessPage(navContext, "notifications") ? <NotificationsPanel state={state} run={run} onOpenModule={onModuleChange} allowedPages={allowed} onOpenTask={(taskId) => { setFocusTaskId(taskId); onModuleChange("tasks") }} /> : null}
+      {module === "automations" && canAccessPage(navContext, "automations") ? <AutomationsPanel state={state} accessToken={accessToken} allowConsoles={canRunAutomationConsoles(navContext)} vaTools={platformRole === "va"} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
       {module === "reports" && canAccessPage(navContext, "reports") ? <Reports state={state} /> : null}
       {module === "performance" && canAccessPage(navContext, "performance") ? <Reports state={state} performance /> : null}
       {module === "configuration" && canAccessPage(navContext, "configuration") ? <Configuration state={state} /> : null}
@@ -239,17 +248,20 @@ function LeadTable({ state, onOpen }: { state: OsState; onOpen: (id: string) => 
   return (
     <Table
       headers={["Lead", "Deal", "Address", "Source", "Permission", "Stage"]}
-      rows={clientRows(state.leads, state.selectedClientId).map((row) => [row.id, row.dealId, row.address, row.source, row.permission, row.stage])}
-      onRow={(index) => onOpen(clientRows(state.leads, state.selectedClientId)[index].dealId)}
+      rows={clientRows(state.leads, state.selectedClientId).map((row) => [row.id, row.dealId || "No deal yet", row.address, row.source, row.permission, row.stage])}
+      onRow={(index) => {
+        const dealId = clientRows(state.leads, state.selectedClientId)[index]?.dealId
+        if (dealId) onOpen(dealId)
+      }}
     />
   )
 }
 
-function LeadManagementPanel({ state, onOpen, accessToken, platformRole, allowConnectedTest }: { state: OsState; onOpen: (id: string) => void; accessToken: string; platformRole: string | null; allowConnectedTest: boolean }) {
+function LeadManagementPanel({ state, onOpen, accessToken, platformRole, allowConnectedTest, onImported }: { state: OsState; onOpen: (id: string) => void; accessToken: string; platformRole: string | null; allowConnectedTest: boolean; onImported: () => void }) {
   return (
     <div className="grid gap-4">
       <LeadTable state={state} onOpen={onOpen} />
-      <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole={platformRole} allowConnectedTest={allowConnectedTest} />
+      <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole={platformRole} allowConnectedTest={allowConnectedTest} onImported={onImported} />
     </div>
   )
 }
@@ -348,201 +360,8 @@ function AcquisitionsPanel({ state, accessToken, onOpen, allowConsole }: { state
   )
 }
 
-type RunAction = (action: OsAction) => Promise<{ ok: true; state: OsState } | { ok: false; error: string }>
-
-function TasksPanel({ state, run, submissionsOnly = false }: { state: OsState; run: RunAction; submissionsOnly?: boolean }) {
-  const deals = clientRows(state.deals, state.selectedClientId)
-  const tasks = clientRows(state.tasks, state.selectedClientId).filter((task) => !submissionsOnly || ["Submitted for Review", "Revision Required", "Completed"].includes(task.status))
-  const assignees = eligibleTaskAssignees(state)
-  const people = clientRows(state.people, state.selectedClientId)
-  const [title, setTitle] = useState("Review fictional repair notes")
-  const [description, setDescription] = useState("Created from the sandbox task form.")
-  const [dealId, setDealId] = useState(deals[0]?.id ?? "")
-  const [assignedTo, setAssignedTo] = useState(assignees[0]?.id ?? "")
-  const [priority, setPriority] = useState<Task["priority"]>("High")
-  const [dueAt, setDueAt] = useState("2026-12-23T21:00")
-  const [submitting, setSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [formSuccess, setFormSuccess] = useState<string | null>(null)
-  const selectedDealId = deals.some((deal) => deal.id === dealId) ? dealId : (deals[0]?.id ?? "")
-  const selectedAssignee = assignees.some((person) => person.id === assignedTo) ? assignedTo : (assignees[0]?.id ?? "")
-  const personName = (id: string) => people.find((row) => row.id === id)?.name ?? id
-
-  return (
-    <section className="grid gap-4">
-      {state.perspective !== "va" && hasPermission(state, "tasks") ? (
-        <form className="grid gap-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5" onSubmit={(event) => {
-          event.preventDefault()
-          if (submitting) return
-          setFormError(null)
-          setFormSuccess(null)
-          if (!title.trim()) {
-            setFormError("Task title is required.")
-            return
-          }
-          if (!description.trim()) {
-            setFormError("Task description is required.")
-            return
-          }
-          if (!selectedAssignee) {
-            setFormError("Select a VA in this workspace to assign the task.")
-            return
-          }
-          if (!dueAt || Number.isNaN(Date.parse(dueAt))) {
-            setFormError("A valid task deadline is required.")
-            return
-          }
-          if (deals.length > 0 && !selectedDealId) {
-            setFormError("Select a deal in this workspace.")
-            return
-          }
-          setSubmitting(true)
-          void run({
-            type: "createTask",
-            title,
-            description,
-            dealId: selectedDealId || null,
-            assignedTo: selectedAssignee,
-            priority,
-            dueAt: new Date(dueAt).toISOString(),
-          }).then((result) => {
-            if (!result.ok) {
-              setFormError(result.error)
-              return
-            }
-            const created = result.state.tasks[0]
-            setFormSuccess(created ? `${created.id} assigned to ${personName(created.assignedTo)}.` : "Task assigned.")
-          }).finally(() => setSubmitting(false))
-        }}>
-          <h2 className="text-lg font-semibold">Assign a task</h2>
-          <input className={fieldClass} value={title} onChange={(event) => setTitle(event.target.value)} aria-label="Task title" />
-          <textarea className="min-h-20 rounded-xl border border-[var(--line)] bg-[var(--desk)] p-3 text-sm" value={description} onChange={(event) => setDescription(event.target.value)} aria-label="Task description" />
-          <select className={fieldClass} value={selectedDealId} onChange={(event) => setDealId(event.target.value)} aria-label="Linked deal">
-            {deals.length === 0 ? <option value="">No deal in this workspace</option> : null}
-            {deals.map((deal) => <option key={deal.id} value={deal.id}>{deal.id}</option>)}
-          </select>
-          <select className={fieldClass} value={selectedAssignee} onChange={(event) => setAssignedTo(event.target.value)} aria-label="Assignee">
-            {assignees.length === 0 ? <option value="">No VA in this workspace</option> : null}
-            {assignees.map((person) => <option key={person.id} value={person.id}>{person.name} · {person.title}</option>)}
-          </select>
-          <select className={fieldClass} value={priority} onChange={(event) => setPriority(event.target.value as Task["priority"])} aria-label="Priority">
-            {(["Low", "Medium", "High", "Urgent"] as const).map((value) => <option key={value}>{value}</option>)}
-          </select>
-          <input className={fieldClass} type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} aria-label="Deadline" />
-          {formError ? <p className="text-sm text-[var(--status-bad)]" role="alert">{formError}</p> : null}
-          {formSuccess ? <p className="text-sm text-[var(--status-ok)]" role="status">{formSuccess}</p> : null}
-          <button type="submit" disabled={submitting} className="h-11 rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white disabled:opacity-60">{submitting ? "Assigning…" : "Create task"}</button>
-        </form>
-      ) : null}
-      {state.perspective !== "va" ? <TaskReviewQueue state={state} run={run} personName={personName} /> : null}
-      <div className="grid gap-3">
-        {tasks.map((task) => <TaskCard key={task.id} task={task} state={state} run={run} assigneeName={personName(task.assignedTo)} creatorName={personName(task.createdBy)} />)}
-      </div>
-      <MessageBox state={state} run={run} />
-    </section>
-  )
-}
-
-function TaskReviewQueue({ state, run, personName }: { state: OsState; run: RunAction; personName: (id: string) => string }) {
-  const reviews = visibleTaskReviews(state)
-  const [comment, setComment] = useState("Reviewed in sandbox.")
-  if (reviews.length === 0) {
-    return (
-      <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
-        <h2 className="text-lg font-semibold">Task review</h2>
-        <p className="mt-2 text-sm text-[var(--ink-soft)]">No submitted tasks are waiting for this reviewer in the selected workspace.</p>
-      </article>
-    )
-  }
-  return (
-    <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">Task review</h2>
-      {reviews.map((review) => (
-        <article key={review.approvalId} className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
-          <p className="font-medium">{review.task.id} · {review.task.title}</p>
-          <p className="mt-1 text-sm text-[var(--ink-soft)]">{review.task.status} · {review.task.dealId ?? "No linked deal"} · reviewer {review.reviewerId ? personName(review.reviewerId) : "unresolved"}</p>
-          <p className="mt-2 whitespace-pre-wrap text-sm">{latestVaSubmission(state, review.task)?.message || review.submission || "VA submission comment was not recorded."}</p>
-          {review.blockedReason ? <p className="mt-2 text-sm text-[var(--status-bad)]" role="alert">{review.blockedReason}</p> : null}
-          {actorCanDecideReview(state, review) ? (
-            <div className="mt-3 grid gap-2">
-              <input className={fieldClass} value={comment} onChange={(event) => setComment(event.target.value)} aria-label="Review feedback" />
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="rounded-full bg-[var(--reva-blue)] px-3 py-2 text-sm text-white" onClick={() => void run({ type: "decideApproval", approvalId: review.approvalId, decision: "Approved", comment })}>Approve</button>
-                <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "decideApproval", approvalId: review.approvalId, decision: "Revision Requested", comment })}>Request revision</button>
-              </div>
-            </div>
-          ) : null}
-        </article>
-      ))}
-    </section>
-  )
-}
-
-function FeedbackNotice({ title, feedback, missingLabel = "Revision feedback was not recorded on this historical approval." }: { title: string; feedback: { actorName: string; timestamp: string | null; message: string | null; missingLegacyFeedback: boolean; nextAction: string; relatedApprovalId: string | null; relatedDealId: string | null }; missingLabel?: string }) {
-  return (
-    <div className="mt-3 rounded-2xl border border-[var(--line)] bg-[var(--desk)] p-3">
-      <p className="text-sm font-medium">{title}</p>
-      <p className="mt-1 text-sm text-[var(--ink-soft)]">{feedback.actorName}{feedback.timestamp ? ` · ${feedback.timestamp}` : ""}{feedback.relatedApprovalId ? ` · ${feedback.relatedApprovalId}` : ""}{feedback.relatedDealId ? ` · ${feedback.relatedDealId}` : ""}</p>
-      {feedback.missingLegacyFeedback ? <p className="mt-2 text-sm">{missingLabel}</p> : null}
-      {feedback.message ? <p className="mt-2 whitespace-pre-wrap text-sm">{feedback.message}</p> : null}
-      <p className="mt-2 text-sm">Next action: {feedback.nextAction}</p>
-    </div>
-  )
-}
-
-function TaskCard({ task, state, run, assigneeName, creatorName }: { task: Task; state: OsState; run: RunAction; assigneeName: string; creatorName: string }) {
-  const [evidence, setEvidence] = useState(task.evidence ?? "Synthetic completed work")
-  const review = pendingTaskReviews(state).find((row) => row.task.id === task.id)
-  const canSubmit = state.perspective === "va" && hasPermission(state, "tasks") && ["Not Started", "Assigned", "In Progress", "Revision Required", "Awaiting VA"].includes(task.status)
-  const collaboration = currentTaskCollaboration(state, task)
-  const submission = collaboration.submission
-  const revision = collaboration.revision
-  const decision = collaboration.decision
-  const assignment = assignmentFeedback(state, task)
-  const blocked = blockedTaskFeedback(state, task)
-  const history = collaboration.history
-  const activities = taskActivityHistory(state, task)
-  return (
-    <article className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
-      <p className="font-medium">{task.id} · {task.title}</p>
-      <p className="mt-1 text-sm text-[var(--ink-soft)]">{task.status} · {task.priority} · waiting on {task.waitingOn ?? "nobody"} · {task.dealId ?? "No linked deal"}</p>
-      <p className="mt-1 text-sm text-[var(--ink-soft)]">Assigned to {assigneeName} · created by {creatorName}</p>
-      <p className="mt-2 text-sm">{task.description}</p>
-      {assignment && (task.status === "Assigned" || task.status === "Not Started") ? <FeedbackNotice title="Assignment" feedback={assignment} /> : null}
-      {submission ? <FeedbackNotice title="VA submission" feedback={submission} missingLabel="VA submission comment was not recorded." /> : null}
-      {review?.blockedReason ? <p className="mt-2 text-sm text-[var(--status-bad)]" role="alert">{review.blockedReason}</p> : null}
-      {revision ? <FeedbackNotice title="Latest revision feedback" feedback={revision} /> : null}
-      {decision && decision.actionType !== "revision_requested" ? <FeedbackNotice title="Latest reviewer decision" feedback={decision} /> : null}
-      {blocked ? <FeedbackNotice title="Blocked work" feedback={blocked} /> : null}
-      <RelatedReminderList state={state} relatedId={task.id} />
-      {history.length > 1 ? (
-        <div className="mt-3">
-          <p className="text-sm font-medium">Review history</p>
-          {history.map((row) => (
-            <p key={row.eventId} className="mt-1 whitespace-pre-wrap text-sm text-[var(--ink-soft)]">
-              {row.timestamp ?? "Time not recorded"} · {row.actorName} · {row.actionType.replaceAll("_", " ")}{row.message ? ` · ${row.message}` : row.missingLegacyFeedback ? " · Feedback was not recorded." : ""}
-            </p>
-          ))}
-        </div>
-      ) : null}
-      {activities.length > 0 ? (
-        <div className="mt-3">
-          <p className="text-sm font-medium">Activity</p>
-          {activities.slice(0, 6).map((row) => <p key={row.id} className="mt-1 text-sm text-[var(--ink-soft)]">{row.createdAt} · {row.text}</p>)}
-        </div>
-      ) : null}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {state.perspective === "va" && hasPermission(state, "tasks") ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "acknowledgeTask", taskId: task.id })}>Acknowledge</button> : null}
-        {state.perspective === "va" && hasPermission(state, "tasks") ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "startTask", taskId: task.id })}>Start</button> : null}
-        {canSubmit ? <button type="button" className="rounded-full bg-[var(--reva-blue)] px-3 py-2 text-sm text-white" onClick={() => void run({ type: "submitTask", taskId: task.id, evidence })}>Submit for review</button> : null}
-      </div>
-      {canSubmit ? <input className={`${fieldClass} mt-3`} value={evidence} onChange={(event) => setEvidence(event.target.value)} /> : null}
-    </article>
-  )
-}
-
 function ApprovalsPanel({ state, run }: { state: OsState; run: RunAction }) {
-  const [comment, setComment] = useState("Reviewed in sandbox.")
+  const [notice, setNotice] = useState<string | null>(null)
   const reviews = visibleTaskReviews(state)
   const visibleIds = new Set(reviews.map((row) => row.approvalId))
   const otherPending = workspaceVisiblePendingReviews(state).filter((row) => !visibleIds.has(row.approvalId))
@@ -551,7 +370,8 @@ function ApprovalsPanel({ state, run }: { state: OsState; run: RunAction }) {
   const personName = (id: string) => people.find((row) => row.id === id)?.name ?? id
   return (
     <div className="grid gap-3">
-      {reviews.length === 0 ? <p className="text-sm text-[var(--ink-soft)]">No eligible task submissions are waiting for this reviewer.</p> : null}
+      {notice ? <p className="text-sm text-[var(--status-ok)]" role="status">{notice}</p> : null}
+      {reviews.length === 0 && otherPending.length === 0 ? <p className="text-sm text-[var(--ink-soft)]">No eligible task submissions are waiting for this reviewer.</p> : null}
       {reviews.map((review) => (
         <article key={review.approvalId} className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
           <p className="font-medium">{review.task.id} · {review.task.title}</p>
@@ -560,17 +380,7 @@ function ApprovalsPanel({ state, run }: { state: OsState; run: RunAction }) {
           <RelatedReminderList state={state} relatedId={review.task.id} />
           <p className="mt-2 whitespace-pre-wrap text-sm">{latestVaSubmission(state, review.task)?.message || review.submission || "VA submission comment was not recorded."}</p>
           {review.blockedReason ? <p className="mt-2 text-sm text-[var(--status-bad)]" role="alert">{review.blockedReason}</p> : null}
-          {actorCanDecideReview(state, review) ? (
-            <div className="mt-3 grid gap-2">
-              <input className={fieldClass} value={comment} onChange={(event) => setComment(event.target.value)} aria-label="Approval feedback" />
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="rounded-full bg-[var(--reva-blue)] px-3 py-2 text-sm text-white" onClick={() => void run({ type: "decideApproval", approvalId: review.approvalId, decision: "Approved", comment })}>Approve</button>
-                <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "decideApproval", approvalId: review.approvalId, decision: "Revision Requested", comment })}>Request revision</button>
-                <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "decideApproval", approvalId: review.approvalId, decision: "Rejected", comment })}>Reject</button>
-              </div>
-            </div>
-          ) : null}
-          {state.perspective === "va" ? <p className="mt-2 text-sm text-[var(--ink-soft)]">VA perspective cannot approve this request.</p> : null}
+          <ReviewDecisionForm state={state} review={review} run={run} allowReject onDecided={setNotice} />
         </article>
       ))}
       {otherPending.map((review) => (
@@ -578,7 +388,7 @@ function ApprovalsPanel({ state, run }: { state: OsState; run: RunAction }) {
           <p className="font-medium">{review.task.id} · {review.task.title}</p>
           <p className="mt-1 text-sm text-[var(--ink-soft)]">{review.approvalId} · {review.task.dealId ?? "No linked deal"} · Pending Review · waiting on {review.reviewerId ? personName(review.reviewerId) : "an authorized reviewer"}</p>
           <p className="mt-2 whitespace-pre-wrap text-sm">{latestVaSubmission(state, review.task)?.message || review.submission || "VA submission comment was not recorded."}</p>
-          <p className="mt-2 text-sm text-[var(--ink-soft)]">This submission is visible in the selected workspace. Only the designated reviewer can approve or request a revision.</p>
+          <ReviewDecisionForm state={state} review={review} run={run} allowReject onDecided={setNotice} />
         </article>
       ))}
       {historical.map((approval) => {
@@ -628,7 +438,7 @@ function DocumentsPanel({ state, run }: { state: OsState; run: RunAction }) {
 }
 
 function RelatedReminderList({ state, relatedId }: { state: OsState; relatedId: string }) {
-  const rows = relatedNotifications(state, relatedId).filter((row) => row.role === state.perspective || state.perspective === "csm")
+  const rows = relatedNotifications(state, relatedId).filter((row) => notificationBelongsToActor(state, row) || (!state.actingPersonId && state.perspective === "csm"))
   if (rows.length === 0) return null
   return (
     <div className="mt-3 grid gap-1">
@@ -642,9 +452,9 @@ function RelatedReminderList({ state, relatedId }: { state: OsState; relatedId: 
   )
 }
 
-function NotificationsPanel({ state, run, onOpenModule, allowedPages }: { state: OsState; run: RunAction; onOpenModule: (id: ModuleId) => void; allowedPages: string[] }) {
+function NotificationsPanel({ state, run, onOpenModule, allowedPages, onOpenTask }: { state: OsState; run: RunAction; onOpenModule: (id: ModuleId) => void; allowedPages: string[]; onOpenTask: (taskId: string) => void }) {
   const rows = visibleNotifications(state)
-  const deferred = state.notifications.filter((row) => row.clientId === state.selectedClientId && row.role === state.perspective && row.deliveryStatus === "deferred" && !row.resolved)
+  const deferred = state.notifications.filter((row) => row.clientId === state.selectedClientId && row.deliveryStatus === "deferred" && !row.resolved && (state.actingPersonId ? row.userId === state.actingPersonId : row.role === state.perspective))
   return (
     <section className="grid gap-3">
       <p className="text-sm text-[var(--ink-soft)]">These are in-app sandbox notices. Reminder and escalation timing is evaluated from published workspace rules when simulated time is advanced or due reminders are evaluated. No production scheduler is running, and no email or SMS is sent.</p>
@@ -658,7 +468,13 @@ function NotificationsPanel({ state, run, onOpenModule, allowedPages }: { state:
           <p className="mt-1 text-xs text-[var(--ink-soft)]">Responsible: {responsiblePersonName(state, row)} · Next action: {notificationNextAction(row)}{row.relatedId ? ` · Related: ${row.relatedId}` : ""}</p>
           <div className="mt-3 flex gap-2">
             <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void run({ type: "markRead", notificationId: row.id })}>Mark read</button>
-            {allowedPages.includes(row.href === "deals" ? "pipeline" : row.href) ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => onOpenModule((row.href === "deals" ? "pipeline" : row.href) as ModuleId)}>Open related item</button> : null}
+            {(() => {
+              const taskId = row.href === "tasks" ? resolveNotificationTaskId(state, row.relatedId) : null
+              if (taskId && allowedPages.includes("tasks")) {
+                return <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => onOpenTask(taskId)}>Open related item</button>
+              }
+              return allowedPages.includes(row.href === "deals" ? "pipeline" : row.href) ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => onOpenModule((row.href === "deals" ? "pipeline" : row.href) as ModuleId)}>Open related item</button> : null
+            })()}
           </div>
         </article>
       ))}
@@ -666,7 +482,7 @@ function NotificationsPanel({ state, run, onOpenModule, allowedPages }: { state:
   )
 }
 
-function AutomationsPanel({ state, accessToken, allowConsoles, vaTools }: { state: OsState; accessToken: string; allowConsoles: boolean; vaTools: boolean }) {
+function AutomationsPanel({ state, accessToken, allowConsoles, vaTools, platformRole, allowConnectedTest, onImported }: { state: OsState; accessToken: string; allowConsoles: boolean; vaTools: boolean; platformRole: string | null; allowConnectedTest: boolean; onImported: () => void }) {
   return (
     <div className="grid gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">{vaTools ? "AI Tools" : "AI Automation Center"}</h1>
@@ -678,15 +494,15 @@ function AutomationsPanel({ state, accessToken, allowConsoles, vaTools }: { stat
           <p className="mt-1 text-sm text-[var(--ink-soft)]">Status: {card.blockers}</p>
         </article>
       ))}
+      <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole={platformRole} allowConnectedTest={allowConnectedTest} onImported={onImported} />
       {allowConsoles ? (
         <>
           {state.automationMode === "connected_test" ? <p className="text-sm text-[var(--ink-soft)]">Connected Test uses the existing authenticated Dead Lead and Acquisitions consoles. A successful HTTP response is not a passed workflow test.</p> : <p className="text-sm text-[var(--ink-soft)]">Mock mode keeps these consoles available for local inspection. Placeholder automations cannot be run.</p>}
           <DeadLeadLab accessToken={accessToken} projectId="dead-lead-reactivation" onRun={() => undefined} />
           <AcquisitionsLab accessToken={accessToken} projectId="acquisitions-call-analyst" onRun={() => undefined} />
-          <LeadEnrichmentPanel accessToken={accessToken} clientId={state.selectedClientId} platformRole="super_admin" allowConnectedTest />
         </>
       ) : (
-        <p className="text-sm text-[var(--ink-soft)]">This view shows authorized operational status only. Testing tools, credentials, integrations, and global execution logs are not available here.</p>
+        <p className="text-sm text-[var(--ink-soft)]">Dead Lead and Acquisitions testing consoles stay with Super Admin. Lead List Enrichment remains available for this authorized workspace.</p>
       )}
     </div>
   )
@@ -816,6 +632,37 @@ function DealMigratePanel({ state, deal, run }: { state: OsState; deal: Deal; ru
   )
 }
 
+function DealTaskReview({
+  state,
+  task,
+  review,
+  submission,
+  collaboration,
+  revision,
+  run,
+}: {
+  state: OsState
+  task: Task
+  review: ReturnType<typeof pendingTaskReviews>[number] | undefined
+  submission: string | undefined
+  collaboration: ReturnType<typeof currentTaskCollaboration>
+  revision: ReturnType<typeof currentTaskCollaboration>["revision"]
+  run: RunAction
+}) {
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null)
+  return (
+    <div className="mt-2">
+      <p className="whitespace-pre-wrap text-sm">
+        {task.id} · {task.status}
+        {submission ? ` · VA: ${submission}` : collaboration.submission?.missingLegacyFeedback ? " · VA submission comment was not recorded." : ""}
+        {revision?.message ? ` · Revision: ${revision.message}` : revision?.missingLegacyFeedback ? " · Revision feedback was not recorded." : ""}
+      </p>
+      {reviewNotice ? <p className="mt-2 text-sm text-[var(--status-ok)]" role="status">{reviewNotice}</p> : null}
+      {review && state.perspective !== "va" ? <ReviewDecisionForm state={state} review={review} run={run} allowReject onDecided={setReviewNotice} /> : null}
+    </div>
+  )
+}
+
 function DealDrawer({ state, deal, onClose, run }: { state: OsState; deal: Deal; onClose: () => void; run: RunAction }) {
   const people = state.people
   const name = (id: string) => people.find((row) => row.id === id)?.name ?? id
@@ -845,12 +692,9 @@ function DealDrawer({ state, deal, onClose, run }: { state: OsState; deal: Deal;
         const collaboration = currentTaskCollaboration(state, task)
         const submission = collaboration.submission?.message
         const revision = collaboration.revision
+        const review = pendingTaskReviews(state).find((row) => row.task.id === task.id)
         return (
-          <p key={task.id} className="mt-1 whitespace-pre-wrap text-sm">
-            {task.id} · {task.status}
-            {submission ? ` · VA: ${submission}` : collaboration.submission?.missingLegacyFeedback ? " · VA submission comment was not recorded." : ""}
-            {revision?.message ? ` · Revision: ${revision.message}` : revision?.missingLegacyFeedback ? " · Revision feedback was not recorded." : ""}
-          </p>
+          <DealTaskReview key={task.id} state={state} task={task} review={review} submission={submission ?? undefined} collaboration={collaboration} revision={revision} run={run} />
         )
       })}
       <RelatedReminderList state={state} relatedId={deal.id} />

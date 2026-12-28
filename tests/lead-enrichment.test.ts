@@ -5,17 +5,21 @@ import { resolveAccess } from "../src/accounts/authorize.ts"
 import { seedAccountDirectory } from "../src/accounts/seed.ts"
 import { canReviewLeadEnrichment, canUseLeadEnrichment } from "../src/reva-os/lead-enrichment-access.ts"
 import {
+  appendApprovedLeads,
   buildMockReport,
   canHandoff,
   classifyDnc,
   classifyProviderFailure,
   decodeCsv,
+  defaultLeadMapping,
   domainMatchesCompany,
   fingerprint,
   normalizeSheets,
   parseCsv,
   validateEnrichmentReport,
 } from "../src/reva-os/lead-enrichment-core.ts"
+import { canAccessPage, navigationContextFromAccess } from "../src/accounts/navigation.ts"
+import { projectOsState } from "../src/accounts/authorize.ts"
 import { migrateOsState } from "../src/reva-os/migrate.ts"
 import { seedOsState } from "../src/reva-os/seed.ts"
 import { readXlsx, readXlsxSheets } from "../server/xlsx-read.ts"
@@ -178,6 +182,29 @@ test("provider failures, report validation, and original data are preserved", ()
   assert.equal(report.no_outreach_performed, true)
 })
 
+test("Super Admin, CSM, VA, and Client enrichment permissions are independent", () => {
+  const superAdmin = accessFor("sim-super-admin", "auth-super")
+  const csm = accessFor("sim-csm", "auth-csm")
+  const va = accessFor("sim-va-pr", "auth-va")
+  const client = accessFor("sim-client-pr", "auth-client")
+  assert.equal(canUseLeadEnrichment(superAdmin, "purchrock"), null)
+  assert.equal(canUseLeadEnrichment(csm, "purchrock"), null)
+  assert.equal(canUseLeadEnrichment(va, "purchrock"), null)
+  assert.equal(canUseLeadEnrichment(client, "purchrock"), null)
+  assert.equal(canUseLeadEnrichment(csm, "northline"), null)
+  assert.equal(canUseLeadEnrichment(client, "northline"), "Unauthorized workspace identifier.")
+  assert.equal(canUseLeadEnrichment(va, "northline"), "Unauthorized workspace identifier.")
+  assert.equal(canReviewLeadEnrichment(superAdmin), true)
+  assert.equal(canReviewLeadEnrichment(csm), true)
+  assert.equal(canReviewLeadEnrichment(client), true)
+  assert.equal(canReviewLeadEnrichment(va), false)
+  assert.equal(canAccessPage(navigationContextFromAccess(superAdmin, projectOsState(seedOsState(), superAdmin)), "leads"), true)
+  assert.equal(canAccessPage(navigationContextFromAccess(csm, projectOsState(seedOsState(), csm)), "automations"), true)
+  assert.equal(canAccessPage(navigationContextFromAccess(va, projectOsState(seedOsState(), va)), "automations"), true)
+  assert.equal(canAccessPage(navigationContextFromAccess(client, projectOsState(seedOsState(), client)), "automations"), false)
+  assert.equal(canAccessPage(navigationContextFromAccess(client, projectOsState(seedOsState(), client)), "leads"), true)
+})
+
 test("workspace membership, review roles, and handoff gates are enforced", () => {
   const client = accessFor("sim-client-pr", "auth-client")
   const va = accessFor("sim-va-pr", "auth-va")
@@ -201,6 +228,53 @@ test("workspace membership, review roles, and handoff gates are enforced", () =>
   assert.equal(northline.allowedClientIds.includes("purchrock"), false)
 })
 
+test("unknown contact permission is not treated as ambiguous DNC", () => {
+  assert.equal(classifyDnc({ contactpermission: "Unknown", dnc: "No" }).explicit, false)
+  assert.equal(classifyDnc({ contactpermission: "Unknown", dnc: "No" }).ambiguous, false)
+  assert.equal(classifyDnc({ dnc: "maybe" }).ambiguous, true)
+})
+
+test("the ten-lead sample CSV matches Normalize Only review expectations", () => {
+  const parsed = parseCsv(fs.readFileSync("tests/fixtures/REVA_Lead_Enrichment_Sample_10_Leads.csv", "utf8"))
+  const mapping = defaultLeadMapping(parsed.headers)
+  assert.equal(mapping.first_name, "First Name")
+  assert.equal(mapping.last_name, "Last Name")
+  assert.equal(mapping.email, "Email")
+  assert.equal(mapping.dnc, "Do Not Contact")
+  const rows = normalizeSheets([{ name: "CSV", rows: parsed.records.map((record) => record.fields) }], "normalize_only")
+  const report = buildMockReport("req-sample-10", "normalize_only", rows)
+  const byId = (id: string) => rows.filter((row) => row.lead.lead_id === id)
+  assert.equal(rows.length, 10)
+  assert.equal(rows.filter((row) => row.status === "normalized").length, 6)
+  assert.equal(rows.filter((row) => row.status === "possible_duplicate_review").length, 2)
+  assert.equal(rows.filter((row) => row.status === "restricted").length, 2)
+  assert.equal(rows.filter((row) => row.quality_flags.length > 0).length, 3)
+  assert.equal(rows.filter((row) => ["TEST-008", "TEST-009"].includes(row.lead.lead_id) && row.flags.includes("shared_property_review_not_same_person")).length, 2)
+  assert.equal(report.counts.possible_duplicate_rows, 4)
+  assert.equal(rows.filter((row) => row.lead.permission_state === "unknown").length, 2)
+  assert.equal(byId("TEST-001").every((row) => row.status === "possible_duplicate_review"), true)
+  assert.equal(byId("TEST-005")[0]?.status, "restricted")
+  assert.equal(byId("TEST-006")[0]?.status, "restricted")
+  assert.equal(byId("TEST-007")[0]?.status, "normalized")
+  assert.equal(byId("TEST-007")[0]?.flags.includes("invalid_email"), true)
+  assert.equal(byId("TEST-007")[0]?.flags.includes("invalid_phone"), true)
+  assert.equal(byId("TEST-007")[0]?.flags.includes("dnc_ambiguous_review"), false)
+  assert.equal(byId("TEST-008")[0]?.flags.includes("shared_property_review_not_same_person"), true)
+  assert.equal(byId("TEST-009")[0]?.flags.includes("shared_property_review_not_same_person"), true)
+  assert.equal(report.status, "review_required")
+  assert.equal(report.no_outreach_performed, true)
+  assert.equal(rows.every((row) => row.handoff.outreachAllowed === false), true)
+})
+
+test("duplicate lead-list submissions require an explicit reprocess confirmation in the UI", () => {
+  const source = fs.readFileSync("src/reva-os/lead-enrichment.tsx", "utf8")
+  const plugin = fs.readFileSync("server/lead-enrichment-plugin.ts", "utf8")
+  assert.equal(plugin.includes("reprocess_authorized !== true && findActiveFingerprint(print)"), true)
+  assert.equal(source.includes("reprocess_authorized: reprocessAuthorized"), true)
+  assert.equal(source.includes("I confirm reprocessing this previously submitted lead list."), true)
+  assert.equal(source.includes("needsReprocess && !reprocessAuthorized"), true)
+})
+
 test("the versioned workflow keeps V2 and fixes the confirmed defects", () => {
   const original = fs.readFileSync("docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2.json", "utf8")
   const next = fs.readFileSync("docs/n8n/REVA_Real_Estate_Lead_List_Enrichment_V2_1.json", "utf8")
@@ -210,4 +284,35 @@ test("the versioned workflow keeps V2 and fixes the confirmed defects", () => {
   assert.equal(next.includes("firecrawl_rate_limited"), true)
   assert.equal(JSON.parse(next).active, false)
   assert.equal(migrateOsState(seedOsState()).automations.some((card) => card.id === "lead-list-enrichment"), true)
+})
+
+test("approved handoff adds Lead Management records without overwrite, outreach, or restricted contacts", () => {
+  const existing = seedOsState().leads
+  const rows = normalizeSheets([{
+    name: "CSV",
+    rows: [
+      { "Lead ID": "SYN-NEW-1", Name: "Synthetic Broker", Email: "new@broker.test", Phone: "5550001111", "Contact Permission": "approved", "Lead Type": "broker", "Property Address": "88 Synthetic Ave, Philadelphia", Company: "PurchRock Realty" },
+      { "Lead ID": "L-PR-001", Name: "Taylor Brooks", Email: "taylor@example.test", Phone: "5550002222", "Contact Permission": "approved", "Lead Type": "seller", "Property Address": "18 Fictional Lane, Philadelphia" },
+      { "Lead ID": "SYN-DNC-1", Name: "Blocked Contact", Email: "blocked@example.test", Phone: "5550003333", DNC: "yes", "Contact Permission": "approved", "Lead Type": "seller", "Property Address": "12 Restricted Road" },
+      { "Lead ID": "SYN-UNK-1", Name: "Unknown Permission", Email: "unknown@example.test", Phone: "5550004444", "Lead Type": "seller", "Property Address": "3 Unknown Street" },
+    ],
+  }], "normalize_only")
+  rows[0]!.review.decision = "approved"
+  rows[1]!.review.decision = "approved"
+  rows[2]!.review.decision = "approved"
+  rows[3]!.review.decision = "approved"
+  const result = appendApprovedLeads(existing, "purchrock", "ler-synthetic", rows)
+  assert.equal(result.added.length, 1)
+  assert.equal(result.added[0]?.id, "SYN-NEW-1")
+  assert.equal(result.added[0]?.clientId, "purchrock")
+  assert.equal(result.outreachAllowed, false)
+  assert.equal(result.leads.find((lead) => lead.id === "L-PR-001")?.seller, "Taylor Brooks")
+  assert.equal(result.leads.some((lead) => lead.id === "SYN-DNC-1"), false)
+  assert.equal(result.leads.some((lead) => lead.id === "SYN-UNK-1"), false)
+  assert.equal(result.skipped.some((row) => row.reason === "existing_lead_id"), true)
+  assert.equal(result.skipped.some((row) => row.reason === "restricted_contact"), true)
+  assert.equal(result.skipped.some((row) => row.reason === "permission_not_approved"), true)
+  const northline = appendApprovedLeads(existing, "northline", "ler-synthetic", rows)
+  assert.equal(northline.added.every((lead) => lead.clientId === "northline"), true)
+  assert.equal(existing.find((lead) => lead.id === "L-NL-001")?.address, "5 Isolation Way, Columbus")
 })

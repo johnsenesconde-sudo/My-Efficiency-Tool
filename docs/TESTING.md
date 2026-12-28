@@ -19,12 +19,15 @@ Current automated tests:
 - `tests/accounts.test.ts`
 - `tests/accounts-phase2.test.ts`
 - `tests/accounts-test-logins.test.ts`
+- `tests/account-identity.test.ts`
 - `tests/navigation.test.ts`
 - `tests/recovery.test.ts`
 - `tests/reva-os.test.ts`
 - `tests/reva-os-workspaces.test.ts`
 - `tests/reva-os-tasks.test.ts`
+- `tests/reva-os-task-workspace.test.ts`
 - `tests/reva-os-review.test.ts`
+- `tests/reva-os-csm-revision.test.ts`
 - `tests/reva-os-feedback.test.ts`
 - `tests/reva-os-permissions.test.ts`
 - `tests/reva-os-workflow.test.ts`
@@ -83,7 +86,13 @@ Later the same day, password recovery security hardening removed unauthenticated
 
 On 28 December 2026, Lead List Enrichment tests were added. `npm test` passed 244 tests. Mock normalize, DNC, Excel provenance, permission, and report-validation checks passed. Live n8n was not called for a paid enrichment run.
 
+Later the same day, after Lead List Enrichment V2.1 app-integration work, `npm test` passed 246 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Production and test webhook probes returned HTTP 404. Signed-in Lead Enrichment UI was not verified because the agent browser session was not signed in.
+
 On 28 December 2026, after owner approval, a live Super Admin Auth user was created for `robert.mendoza@revaglobal.com` and linked locally. Password sign-in succeeded. `/api/accounts/me` returned Super Admin with `passwordChangeRequired: true`. The agent browser showed **Change your temporary password**. The password was not changed and was not stored. `owner-super-admin` remained unchanged. Signed-in Super Admin workspace UI was not verified because the temporary password must be changed first. No code change was made, so `npm test` was not rerun for this provisioning pass.
+
+Later the same day, a full system functional audit ran. Pre-audit `npm test` passed 246 tests. After the Unknown-permission DNC fix and sample CSV regression tests, `npm test` passed 248 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Public Sign in, invalid sign-in, recovery simulation, and unauthenticated API denial were verified. Signed-in UI remained blocked because the agent browser showed Sign in. Live Lead Enrichment POST returned HTTP 404. Full report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
+
+Later the same day, Lead List Enrichment gained a visible reprocess confirmation after a duplicate submission. `npm test` passed 249 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded. Signed-in reprocess UI was not independently exercised in the agent browser.
 
 ### Recovery simulation, no email sent
 
@@ -113,10 +122,30 @@ Do not use the fictional `example.test` accounts for real email delivery. Do not
 Use the existing passwords. Do not paste them into chat or docs.
 
 1. Sign in as CSM Test Account. Confirm the dock shows only Real Estate OS. Confirm the sidebar shows Assigned Client Workspaces, AI Automation Center, and Authorized Client Configuration. Confirm Northline can be selected and Cedar Demo cannot. Open `#/reva/sandbox` and `#/command/overview` and confirm both are denied.
-2. Sign in as VA Test Account. Confirm My Tasks, My Submissions, My Performance, and AI Tools. Confirm Transaction Coordination, Reports, Client Configuration, Command Center, and Email Assistant are absent. Confirm AI Tools shows only the approved acquisitions tool and no testing console.
+2. Sign in as VA Test Account. Confirm My Tasks, My Submissions, My Performance, and AI Tools. Confirm Transaction Coordination, Reports, Client Configuration, Command Center, and Email Assistant are absent. Confirm AI Tools shows the approved acquisitions tool and Lead List Enrichment, with no Dead Lead or Acquisitions testing console.
 3. Sign in as Client Test Account. Confirm Company Profile opens PurchRock only. Confirm AI Automation Center, Command Center, Email Assistant, Account Administration, and Sandbox are absent. Open `#/reva/automations` and confirm denial. Confirm Overview shows business outcomes and pending decisions, without automation KPIs.
 4. On each account, refresh the browser and confirm the same role menu returns.
 5. Using existing PurchRock records, confirm Client assign, VA submit, reviewer revision, and approval still work. Do not reset either local store.
+
+### Lead List Enrichment beginner UAT
+
+Use synthetic files only. Do not use a real lead list. Do not choose Connected Test until Super Admin confirms the n8n workflow is active and `N8N_LEAD_ENRICHMENT_KEY` is set in `.env.local`. Do not send outreach.
+
+Create a local file named `synthetic-leads.csv` with this content:
+
+```csv
+Lead ID,Name,Email,Phone,Lead Type,Company,Property Address,Contact Permission,DNC
+SYN-UAT-1,Synthetic Broker,desk@purchrockrealty.test,5550001111,broker,PurchRock Realty,88 Synthetic Ave Philadelphia,approved,
+SYN-UAT-2,Blocked Contact,blocked@example.test,5550002222,seller,,12 Restricted Road,,yes
+SYN-UAT-1,Duplicate Broker,desk@purchrockrealty.test,5550001111,broker,PurchRock Realty,88 Synthetic Ave Philadelphia,approved,
+```
+
+1. Super Admin `johnsen.esconde@revaglobal.com`: sign in, open Real Estate OS, choose PurchRock, open **Lead Management**. Confirm the existing PurchRock leads are still listed. In Lead List Enrichment, choose `synthetic-leads.csv`. Confirm the preview table shows sheet, row, and sample values. Leave Mode on **Normalize Only**. Leave Execution on **Mock**. Check **I authorize processing of this lead list**. Click **Process Lead List**. Confirm Execution status becomes completed or review required, the results dashboard shows row counts, duplicate and restricted messages appear, and **Download CSV** saves a file. Open **AI Automation Center** and confirm the same Lead List Enrichment module is present.
+2. On that same Super Admin run, type a review comment only when rejecting or requesting revision. Click **Approve** on `SYN-UAT-1` only if permission is approved and the row is not restricted. Click **Add approved leads to Lead Management**. Confirm a new lead appears and `L-PR-001` is unchanged. Confirm no outreach was sent. Open **Notifications** and confirm a Lead Enrichment notice. Open Execution history and reopen the run.
+3. CSM Test Account `csm@example.test`: sign in, open **Lead Management**, upload the same synthetic CSV, keep **Mock**, click **Process Lead List**, review rows, and confirm Connected Test is visible. Open **AI Automation Center** and confirm Lead List Enrichment is present. Switch to Northline and confirm PurchRock run history is not shown.
+4. VA Test Account `purchrock.va@example.test`: sign in, open **Lead Management**, upload the synthetic CSV, click **Process Lead List**, and confirm **Submit for review** is available. Confirm **Approve**, **Reject**, and **Add approved leads to Lead Management** are absent. Open **AI Tools** and confirm Lead List Enrichment is present. Confirm Dead Lead and Acquisitions testing consoles are absent.
+5. Client Test Account `purchrock.admin@example.test`: sign in, open **Lead Management**, upload the synthetic CSV, click **Process Lead List**, approve or reject rows, and download CSV. Confirm **AI Automation Center** is absent. Open `#/reva/automations` and confirm denial. Confirm Northline cannot be selected.
+6. On every account, try a `.txt` file and confirm an error. Try **Process Lead List** without the authorization checkbox and confirm the button stays disabled. Do not reset `.data/reva-os.json` or `.data/reva-accounts.json`.
 
 
 ## Pass rules
@@ -352,3 +381,22 @@ Full UAT table: `docs/CLIENT_WORKSPACES_UAT.md`. Classification: FAIL.
 - A non-terminal sync row must not leave the desk stuck without a truthful status.
 - Do not deploy local write-back functions until the live schema is verified.
 - The 22 December 2026 UAT did not call live `sync-start`.
+
+## Account identity checks recorded on 28 December 2026
+
+- `tests/account-identity.test.ts` covers designated mappings, ambiguous `sim-multi` PurchRock reporting, VA person-scoped tasks and notices, the Client → VA → revision → resubmit → approve lifecycle, cross-workspace denial, permission-escalation denial, CSM multi-workspace mapping, and demonstration persona backward compatibility.
+- `npm test` passed 260 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in browser UAT remains unverified. The agent browser showed Sign in.
+
+## CSM revision checks recorded on 28 December 2026
+
+- `tests/reva-os-csm-revision.test.ts` covers authorized CSM and Client revision with a comment, Super Admin revision of a CSM-designated submission, empty-comment rejection, CSM denial on a Client-designated task, VA and cross-workspace denial, VA notification, comment persistence, VA resubmit, and approval after resubmit.
+- Existing assignment, submission, revision, and approval tests remained in the suite.
+- `npm test` passed 268 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in revision UI remains unverified. The agent browser showed Sign in.
+
+## Tasks workspace checks recorded on 28 December 2026
+
+- `tests/reva-os-task-workspace.test.ts` covers unique workspace task records, shared titles and Deal IDs, filters and search, revision-comment isolation, VA assignment scoping, Northline isolation, and notification task resolution.
+- `npm test` passed 275 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in Tasks UI remains unverified. The agent browser showed Sign in.

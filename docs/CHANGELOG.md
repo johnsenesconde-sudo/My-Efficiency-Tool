@@ -1,5 +1,52 @@
 # Changelog
 
+## 28 December 2026
+
+### Tasks and Collaboration UI redesign
+
+- Replaced the duplicated Task Review list and expanded task cards with one compact task workspace. Each record is keyed by workspace and task ID.
+- Added KPI counters, search, filters, sorting, and a details drawer with Overview, Submissions and review, Comments, and Activity sections.
+- Designated-reviewer restrictions now appear as a neutral waiting status. Approval and revision buttons remain limited to the authorized reviewer.
+- Notification links for task records open the matching task drawer.
+- `npm test` passed 275 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in Tasks UI remains unverified. The agent browser showed Sign in.
+
+### CSM revision submission
+
+- Diagnosed the signed-in CSM revision failure on Client-created task `T-nhnra6`. The designated reviewer is Maya Chen. Account mapping was not the cause. The CSM cannot decide that Client review.
+- Tasks, Approval Center, task cards, deal details, and CSM Overview now show workspace-visible pending submissions. Unauthorized reviewers see the named designated reviewer instead of a missing form.
+- Authorized Client, CSM, and Super Admin reviewers share one revision form with a labeled comment, required-comment validation, loading, success, retained comment on failure, and duplicate-submit protection.
+- `npm test` passed 268 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in collaboration UAT remains unverified. The agent browser showed Sign in.
+
+### Account identity and collaboration mapping
+
+- Authenticated accounts now act as mapped workspace people. Tasks, submissions, revision comments, approvals, and notifications use that person id.
+- Unique legacy matches are stored. Ambiguous matches, including `sim-multi` on PurchRock, are reported and not guessed.
+- Existing sandbox person ids, tasks, deals, comments, and notifications were preserved. Demonstration persona mode remains available.
+- `npm test` passed 260 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in UAT was not verified. The agent browser showed Sign in.
+
+### Lead List Enrichment reprocess confirmation
+
+- Reprocessing the same lead list was blocked with “Confirm reprocessing,” but the screen had no confirmation control and never sent `reprocess_authorized`.
+- After that duplicate warning, the screen now shows **I confirm reprocessing this previously submitted lead list** and **Reprocess Lead List**. Earlier results stay in Execution history.
+- `npm test` passed 249 tests. Lint completed with existing warnings. Build succeeded.
+
+### Full system functional audit
+
+- Audited the local Efficiency Tool and REVA Real Estate OS from `C:\Users\Admin\Desktop\AI Project` on `http://127.0.0.1:1234/`.
+- Confirmed Contact Permission `Unknown` was treated as ambiguous Do Not Contact. Local Mock classification now keeps unknown permission separate from DNC. First Name and Last Name now appear in default header mapping.
+- Mock Normalize Only of the 10-lead sample now matches the expected review counts, with no outreach.
+- `npm test` passed 248 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in UI was not verified. The Lead Enrichment production webhook is still not registered. No email, live scan, paid enrichment, n8n activation, SQL, commit, push, or deploy was performed.
+- Full report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
+
+### Lead List Enrichment V2.1 app integration
+
+- Lead Management and AI Automation Center share local `/api/lead-enrichment/` execution records. Mock mode runs locally. Connected Test remains blocked while the production webhook is unregistered.
+- Approved handoff appends Lead Management records without overwrite or outreach.
+
 ## 23 December 2026
 
 ### Password recovery security hardening

@@ -1,3 +1,4 @@
+import { actingPerson } from "./permissions.ts"
 import type { Activity, Approval, DocumentRecord, OsState, Person, Task } from "./types.ts"
 
 export type CollaborationEntityType = "task" | "approval" | "deal" | "document" | "workspace" | "message"
@@ -24,7 +25,7 @@ export type CollaborationFeedback = {
 }
 
 function actorFor(state: OsState): Person | null {
-  return state.people.find((person) => person.clientId === state.selectedClientId && person.role === state.perspective) ?? null
+  return actingPerson(state)
 }
 
 function personName(state: OsState, personId: string | null) {
@@ -41,7 +42,10 @@ export function canViewTaskCollaboration(state: OsState, task: Task) {
   const actor = actorFor(state)
   if (!actor || actor.clientId !== task.clientId) return false
   if (state.perspective === "csm" || state.perspective === "client") return true
-  if (state.perspective === "va") return workspaceVaIds(state, task.clientId).has(task.assignedTo)
+  if (state.perspective === "va") {
+    if (state.actingPersonId) return task.assignedTo === actor.id
+    return workspaceVaIds(state, task.clientId).has(task.assignedTo)
+  }
   return false
 }
 

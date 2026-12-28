@@ -57,6 +57,12 @@ export function OsToolbar({
         ) : (
           <StatusChip label="Account role" value={state.perspective} tone="ok" />
         )}
+        {!demonstration && state.actingPersonId ? (
+          <StatusChip label="Workspace person" value={state.people.find((row) => row.id === state.actingPersonId)?.name ?? state.actingPersonId} tone="ok" />
+        ) : null}
+        {!demonstration && (state.identityMappingStatus === "ambiguous" || state.identityMappingStatus === "unmapped") ? (
+          <StatusChip label="Workspace person" value="Unmapped" tone="bad" />
+        ) : null}
         {demonstration ? (
         <label className="flex items-center gap-2 text-xs text-[var(--ink-soft)]">
           Mode

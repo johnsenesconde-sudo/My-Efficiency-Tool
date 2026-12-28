@@ -30,6 +30,11 @@ export function saveOsState(state: OsState) {
   const temp = `${FILE}.tmp`
   const persisted = { ...state }
   delete persisted.accessPlatformRole
+  delete persisted.accessAccountId
+  delete persisted.actingPersonId
+  delete persisted.identityMappingStatus
+  delete persisted.identityMappingReason
+  delete persisted.identityMappingCandidates
   fs.writeFileSync(temp, JSON.stringify(persisted, null, 2))
   fs.renameSync(temp, FILE)
 }

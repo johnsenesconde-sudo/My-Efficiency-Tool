@@ -38,8 +38,9 @@ function readBody(req: IncomingMessage) {
 }
 
 function projectedPayload(access: ReturnType<typeof resolveAccess>, state = loadOsState()) {
-  const projected = projectOsState(state, access)
-  const notices = teamRequestNotifications(loadAccountDirectory(), access)
+  const directory = loadAccountDirectory()
+  const projected = projectOsState(state, access, directory)
+  const notices = teamRequestNotifications(directory, access)
   const merged = { ...projected, notifications: [...notices, ...projected.notifications] }
   return { state: merged, scoped: scoped(merged), access: publicAccess(access) }
 }
@@ -92,7 +93,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
       return true
     }
     const current = loadOsState()
-    const authError = authorizeOsAction(current, action, access)
+    const directory = loadAccountDirectory()
+    const authError = authorizeOsAction(current, action, access, directory)
     if (authError) {
       json(res, 403, { ok: false, error: authError, ...projectedPayload(access, current) })
       return true
@@ -103,9 +105,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
     }
 
     if (access.mode === "account") {
-      const prepared = prepareAccountOsState(current, access)
+      const prepared = prepareAccountOsState(current, access, directory)
       if ((action.type === "setClient" || action.type === "openWorkspace") && access.account) {
-        const directory = loadAccountDirectory()
         const target = directory.accounts.find((row) => row.id === access.account?.id)
         if (target) {
           target.preferences.selectedClientId = action.clientId
@@ -133,6 +134,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
         ...result.state,
         selectedClientId: current.selectedClientId,
         perspective: current.perspective,
+        accessAccountId: undefined,
+        actingPersonId: undefined,
+        identityMappingStatus: undefined,
+        identityMappingReason: undefined,
+        identityMappingCandidates: undefined,
+        accessPlatformRole: undefined,
       })
       json(res, 200, {
         ok: true,

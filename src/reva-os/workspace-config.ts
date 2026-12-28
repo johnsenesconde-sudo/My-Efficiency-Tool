@@ -1,5 +1,5 @@
 import { evaluateWorkspaceNotifications, notifyWorkspaceEvent } from "./notifications.ts"
-import { hasPermission, mismatchedWorkspaceAction, validatePermissionMatrix, workspaceMember } from "./permissions.ts"
+import { actingPerson, hasPermission, mismatchedWorkspaceAction, validatePermissionMatrix, workspaceMember } from "./permissions.ts"
 import { defaultPeople, starterApprovalRule, starterMasterTemplate, starterNotificationRule, starterWorkflowStage, workspaceConfigFor } from "./workspace-defaults.ts"
 import { formatReadinessErrors, isValidApprovalRule, isValidMasterTemplate, isValidNotificationRule, workspaceReadiness } from "./workspace-readiness.ts"
 import { workflowStagesForDeal as publishedWorkflowStagesForDeal } from "./workflow.ts"
@@ -34,7 +34,7 @@ function personName(state: OsState, personId: string | null) {
 }
 
 function actorFor(state: OsState): Person {
-  const match = state.people.find((person) => person.clientId === state.selectedClientId && person.role === state.perspective)
+  const match = actingPerson(state)
   if (!match) throw new Error("No sandbox person exists for this client and perspective.")
   return match
 }

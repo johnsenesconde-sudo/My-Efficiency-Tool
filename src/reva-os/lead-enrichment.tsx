@@ -13,7 +13,16 @@ type RunView = {
   reportStatus: string | null
   error: string | null
   createdAt: string
+  counts: Record<string, number> | null
   results: EnrichmentRow[]
+}
+
+type StatusView = {
+  configured: boolean
+  webhookMode: string
+  webhookPath: string
+  secretConfigured?: boolean
+  canConfigure: boolean
 }
 
 async function fileToBase64(file: File) {
@@ -46,11 +55,13 @@ export function LeadEnrichmentPanel({
   clientId,
   platformRole,
   allowConnectedTest,
+  onImported,
 }: {
   accessToken: string
   clientId: string
   platformRole: string | null
   allowConnectedTest: boolean
+  onImported?: () => void
 }) {
   const [filename, setFilename] = useState("")
   const [contentBase64, setContentBase64] = useState("")
@@ -63,14 +74,19 @@ export function LeadEnrichmentPanel({
   const [connection, setConnection] = useState<"mock" | "connected_test">("mock")
   const [processingAuthorized, setProcessingAuthorized] = useState(false)
   const [researchAuthorized, setResearchAuthorized] = useState(false)
+  const [needsReprocess, setNeedsReprocess] = useState(false)
+  const [reprocessAuthorized, setReprocessAuthorized] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [runs, setRuns] = useState<RunView[]>([])
   const [active, setActive] = useState<RunView | null>(null)
   const [comment, setComment] = useState("")
+  const [status, setStatus] = useState<StatusView | null>(null)
+  const [handoffNote, setHandoffNote] = useState<string | null>(null)
 
-  const selected = active?.results ?? []
+  const selected = useMemo(() => active?.results ?? [], [active])
   const canReview = platformRole !== "va"
+  const reviewQueue = selected.filter((row) => row.review.decision === "pending" || row.review.decision === "revision_requested")
 
   async function reload() {
     const body = await api(`/api/lead-enrichment/runs?clientId=${encodeURIComponent(clientId)}`, accessToken)
@@ -78,6 +94,9 @@ export function LeadEnrichmentPanel({
   }
 
   useEffect(() => {
+    void api(`/api/lead-enrichment/status?clientId=${encodeURIComponent(clientId)}`, accessToken)
+      .then((body) => setStatus(body as unknown as StatusView))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Lead Enrichment status could not be loaded."))
     void reload().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "History could not be loaded."))
   }, [clientId, accessToken])
 
@@ -95,22 +114,24 @@ export function LeadEnrichmentPanel({
     return () => window.clearInterval(timer)
   }, [active, clientId, accessToken])
 
-  async function previewFile(file: File, sheetNames = selectedSheets) {
+  async function previewUpload(nextFilename: string, encoded: string, sheetNames: string[]) {
     setBusy(true)
     setError(null)
     try {
-      const encoded = await fileToBase64(file)
-      setFilename(file.name)
+      setFilename(nextFilename)
       setContentBase64(encoded)
       const body = await api("/api/lead-enrichment/preview", accessToken, {
         method: "POST",
-        body: JSON.stringify({ clientId, filename: file.name, contentBase64: encoded, sheetNames }),
+        body: JSON.stringify({ clientId, filename: nextFilename, contentBase64: encoded, sheetNames }),
       })
-      setSheets((body.sheets as { name: string; rowCount: number }[]) ?? [])
-      setSelectedSheets(sheetNames.length ? sheetNames : ((body.sheets as { name: string }[]) ?? []).map((sheet) => sheet.name))
+      const nextSheets = (body.sheets as { name: string; rowCount: number }[]) ?? []
+      setSheets(nextSheets)
+      setSelectedSheets(sheetNames.length ? sheetNames : nextSheets.map((sheet) => sheet.name))
       setHeaders((body.headers as string[]) ?? [])
       setMapping((body.mapping as Record<string, string>) ?? {})
       setPreview((body.preview as typeof preview) ?? [])
+      setNeedsReprocess(false)
+      setReprocessAuthorized(false)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The file could not be previewed.")
     } finally {
@@ -118,9 +139,15 @@ export function LeadEnrichmentPanel({
     }
   }
 
+  async function previewFile(file: File, sheetNames = selectedSheets) {
+    const encoded = await fileToBase64(file)
+    await previewUpload(file.name, encoded, sheetNames)
+  }
+
   async function startRun() {
     setBusy(true)
     setError(null)
+    setHandoffNote(null)
     try {
       const body = await api("/api/lead-enrichment/run", accessToken, {
         method: "POST",
@@ -134,12 +161,21 @@ export function LeadEnrichmentPanel({
           connection: allowConnectedTest ? connection : "mock",
           processing_authorized: processingAuthorized,
           public_business_research_authorized: researchAuthorized,
+          reprocess_authorized: reprocessAuthorized,
         }),
       })
       setActive(body.run as RunView)
+      setNeedsReprocess(false)
+      setReprocessAuthorized(false)
       await reload()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The run could not be started.")
+      const message = reason instanceof Error ? reason.message : "The run could not be started."
+      if (message.includes("already submitted")) {
+        setNeedsReprocess(true)
+        setError("This lead list was already processed. Confirm reprocessing to run it again. The earlier result stays in Execution history.")
+      } else {
+        setError(message)
+      }
     } finally {
       setBusy(false)
     }
@@ -155,6 +191,7 @@ export function LeadEnrichmentPanel({
       })
       setActive(body.run as RunView)
       setComment("")
+      await reload()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The review could not be saved.")
     } finally {
@@ -174,13 +211,44 @@ export function LeadEnrichmentPanel({
     URL.revokeObjectURL(url)
   }
 
+  async function handoff() {
+    if (!active) return
+    setBusy(true)
+    setError(null)
+    try {
+      const body = await api(`/api/lead-enrichment/runs/${encodeURIComponent(active.id)}/handoff`, accessToken, {
+        method: "POST",
+        body: JSON.stringify({ clientId }),
+      })
+      setActive(body.run as RunView)
+      setHandoffNote(`${String(body.prepared ?? 0)} approved lead(s) added to Lead Management. ${String(body.skipped ?? 0)} row(s) were skipped. No outreach was sent.`)
+      onImported?.()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Handoff failed.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const progress = useMemo(() => {
     if (!active) return "No run yet"
     if (active.status === "queued") return "Queued"
     if (active.status === "running") return "Processing"
-    if (active.status === "failed") return "Failed or partial"
+    if (active.status === "failed") return active.error || "Failed or partial"
     return active.reportStatus || "Completed"
   }, [active])
+
+  const dashboard = useMemo(() => {
+    const counts = active?.counts
+    return [
+      ["Rows", counts?.reviewed ?? selected.length],
+      ["Normalized", counts?.normalized ?? selected.filter((row) => row.status === "normalized").length],
+      ["Needs review", counts?.needs_review ?? selected.filter((row) => row.status === "needs_review").length],
+      ["Duplicates", counts?.possible_duplicate_rows ?? selected.filter((row) => row.duplicates.length).length],
+      ["Restricted", counts?.restricted ?? selected.filter((row) => row.status === "restricted").length],
+      ["Unknown permission", counts?.unknown_permission ?? selected.filter((row) => row.lead.permission_state === "unknown").length],
+    ] as const
+  }, [active, selected])
 
   return (
     <section className="grid gap-4 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
@@ -188,7 +256,14 @@ export function LeadEnrichmentPanel({
         <h2 className="text-lg font-semibold">Lead List Enrichment</h2>
         <p className="mt-1 text-sm text-[var(--ink-soft)]">Upload a CSV or Excel lead list, review proposed updates, and keep original values. This module never contacts a lead or writes CRM records.</p>
       </div>
+      {status ? (
+        <p className="text-sm text-[var(--ink-soft)]">
+          Workspace {clientId}. Connected Test {status.configured ? "is configured on the server" : "is not configured on the server"}.
+          {status.canConfigure ? ` Webhook path ${status.webhookPath}. Mode ${status.webhookMode}.` : " Automation secrets stay with Super Admin."}
+        </p>
+      ) : null}
       {error ? <p className="text-sm text-[var(--status-bad)]" role="alert">{error}</p> : null}
+      {handoffNote ? <p className="text-sm">{handoffNote}</p> : null}
       <label
         className="grid cursor-pointer gap-2 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--desk)] p-4 text-sm"
         onDragOver={(event) => event.preventDefault()}
@@ -209,6 +284,7 @@ export function LeadEnrichmentPanel({
               <input type="checkbox" checked={selectedSheets.includes(sheet.name)} onChange={(event) => {
                 const next = event.target.checked ? [...selectedSheets, sheet.name] : selectedSheets.filter((name) => name !== sheet.name)
                 setSelectedSheets(next)
+                if (filename && contentBase64) void previewUpload(filename, contentBase64, next)
               }} />
               {sheet.name} · {sheet.rowCount} rows
             </label>
@@ -246,31 +322,48 @@ export function LeadEnrichmentPanel({
       ) : null}
       <div className="grid gap-3 md:grid-cols-2">
         <label className="grid gap-1 text-sm">Mode
-          <select className={fieldClass} value={mode} onChange={(event) => setMode(event.target.value as EnrichmentMode)}>
+          <select className={fieldClass} value={mode} onChange={(event) => { setMode(event.target.value as EnrichmentMode); setNeedsReprocess(false); setReprocessAuthorized(false) }}>
             <option value="normalize_only">Normalize Only</option>
-            <option value="enrich">Business Contact Enrichment</option>
+            <option value="enrich">Business Enrichment</option>
           </select>
         </label>
         {allowConnectedTest ? (
           <label className="grid gap-1 text-sm">Execution
-            <select className={fieldClass} value={connection} onChange={(event) => setConnection(event.target.value as "mock" | "connected_test")}>
+            <select className={fieldClass} value={connection} onChange={(event) => { setConnection(event.target.value as "mock" | "connected_test"); setNeedsReprocess(false); setReprocessAuthorized(false) }}>
               <option value="mock">Mock</option>
               <option value="connected_test">Connected Test</option>
             </select>
           </label>
-        ) : <p className="text-sm text-[var(--ink-soft)]">This workspace uses Mock processing. Connected Test and automation secrets stay with Super Admin.</p>}
+        ) : <p className="text-sm text-[var(--ink-soft)]">This workspace uses Mock processing. Connected Test and automation secrets stay with Super Admin and assigned CSMs.</p>}
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={processingAuthorized} onChange={(event) => setProcessingAuthorized(event.target.checked)} /> I authorize processing of this lead list.</label>
       {mode === "enrich" ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={researchAuthorized} onChange={(event) => setResearchAuthorized(event.target.checked)} /> I separately authorize public business research. Private homeowner records will not be researched.</label> : null}
-      <button type="button" className="h-11 w-fit rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white disabled:opacity-60" disabled={busy || !filename || !processingAuthorized || (mode === "enrich" && !researchAuthorized)} onClick={() => void startRun()}>
-        {busy ? "Working…" : "Start enrichment"}
+      {needsReprocess ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reprocessAuthorized} onChange={(event) => setReprocessAuthorized(event.target.checked)} /> I confirm reprocessing this previously submitted lead list.</label> : null}
+      <button type="button" className="h-11 w-fit rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white disabled:opacity-60" disabled={busy || !filename || !processingAuthorized || (mode === "enrich" && !researchAuthorized) || (needsReprocess && !reprocessAuthorized)} onClick={() => void startRun()}>
+        {busy ? "Working…" : needsReprocess ? "Reprocess Lead List" : "Process Lead List"}
       </button>
-      <p className="text-sm">Progress: {progress}</p>
+      <p className="text-sm">Execution status: {progress}</p>
+      {active?.error ? <p className="text-sm text-[var(--status-bad)]" role="alert">{active.error}</p> : null}
       {active ? (
         <div className="grid gap-3">
+          <div>
+            <h3 className="text-sm font-medium">Results dashboard</h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {dashboard.map(([label, value]) => (
+                <article key={label} className="rounded-2xl border border-[var(--line)] px-3 py-2 text-sm">
+                  <p className="text-[var(--ink-soft)]">{label}</p>
+                  <p className="text-lg font-semibold">{value}</p>
+                </article>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void download()}>Download CSV</button>
-            {canReview ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void api(`/api/lead-enrichment/runs/${encodeURIComponent(active.id)}/handoff`, accessToken, { method: "POST", body: JSON.stringify({ clientId }) }).then((body) => setActive(body.run as RunView)).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Handoff failed."))}>Prepare approved handoff</button> : null}
+            {canReview ? <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={() => void handoff()}>Add approved leads to Lead Management</button> : null}
+          </div>
+          <div>
+            <h3 className="text-sm font-medium">Lead review and approval queue</h3>
+            <p className="mt-1 text-sm text-[var(--ink-soft)]">{reviewQueue.length} row(s) still need a reviewer decision.</p>
           </div>
           <label className="grid gap-1 text-sm">Review comment
             <input className={fieldClass} value={comment} onChange={(event) => setComment(event.target.value)} />
@@ -279,6 +372,7 @@ export function LeadEnrichmentPanel({
             <article key={row.row_id} className="grid gap-2 rounded-2xl border border-[var(--line)] p-4">
               <p className="font-medium">{row.original.name || row.original.company || row.row_id} · {row.status}</p>
               <p className="text-sm text-[var(--ink-soft)]">{row.sheet} row {row.row_number} · Permission: {row.lead.permission_state} · Review: {row.review.decision}</p>
+              {row.review.comment ? <p className="text-sm">Reviewer comment: {row.review.comment}</p> : null}
               {row.duplicates.length ? <p className="text-sm text-[var(--status-warn)]">Duplicate indicators: {row.duplicates.map((item) => item.match_type).join(", ")}</p> : null}
               {row.quality_flags.length ? <p className="text-sm">Missing or invalid data: {row.quality_flags.join(", ")}</p> : null}
               {row.status === "restricted" || row.flags.includes("dnc_ambiguous_review") ? <p className="text-sm text-[var(--status-bad)]">Restricted or ambiguous contact. No research or outreach.</p> : null}
@@ -309,7 +403,7 @@ export function LeadEnrichmentPanel({
         <h3 className="text-sm font-medium">Execution history</h3>
         {runs.map((run) => (
           <button key={run.id} type="button" className="mt-2 block w-full rounded-2xl border border-[var(--line)] px-3 py-2 text-left text-sm" onClick={() => setActive(run)}>
-            {run.createdAt} · {run.mode} · {run.status} · {run.reportStatus || "pending"}
+            {run.createdAt} · {run.mode} · {run.status} · {run.reportStatus || "pending"}{run.error ? ` · ${run.error}` : ""}
           </button>
         ))}
       </div>
