@@ -154,6 +154,14 @@ export type LeadProperty = {
   listingStatus: string | null
 }
 
+export type LeadSourceAuthorization = "authorized_local" | "not_authorized" | "pending_approval"
+export type LeadSourceDuplicatePolicy = "independent_until_reviewed"
+
+export type LeadSourceError = {
+  at: string
+  message: string
+}
+
 export type LeadSource = {
   id: string
   clientId: string
@@ -162,6 +170,15 @@ export type LeadSource = {
   state: LeadSourceState
   enabled: boolean
   notes: string
+  providerName: string
+  authorizationStatus: LeadSourceAuthorization
+  connectionStatus: LeadSourceState
+  lastSuccessfulImport: string | null
+  fieldMapping: Record<string, string>
+  dataProvenance: string
+  usageRestrictions: string[]
+  duplicatePolicy: LeadSourceDuplicatePolicy
+  errorHistory: LeadSourceError[]
 }
 
 export type ScoringWeights = {
@@ -266,6 +283,9 @@ export type Opportunity = {
   transferredLeadId: string | null
   assignedVaId: string | null
   createdAt: string
+  businessRuleVersion: number | null
+  businessRuleOrigin: "current" | "published_snapshot" | "never_published" | "none"
+  qualificationExplanation: string[]
 }
 
 export type DiscoveryRun = {
@@ -290,6 +310,8 @@ export type DiscoveryRun = {
   createdBy: string
   externalCalls: 0
   synthetic: boolean
+  businessRuleVersion: number | null
+  scheduleId: string | null
 }
 
 export type Deal = {
@@ -338,6 +360,146 @@ export type Message = {
   readBy: string[]
 }
 
+export type DocumentCategory =
+  | "Purchase Contracts"
+  | "Due Diligence and Inspections"
+  | "Property Photos and Marketing"
+  | "Title and Closing Documents"
+  | "Financials and Settlement Statements"
+  | "Disclosures"
+  | "Other Documents"
+
+export type DocumentFileKind = "pdf" | "docx" | "image" | "legacy-text"
+
+export type DocumentComment = {
+  id: string
+  authorId: string
+  text: string
+  kind: "comment" | "submission" | "revision" | "approval"
+  createdAt: string
+}
+
+export type DocumentVersion = {
+  version: number
+  storageId: string | null
+  fileName: string
+  mimeType: string | null
+  sizeBytes: number | null
+  uploadedBy: string | null
+  uploadedAt: string
+  kind: DocumentFileKind | null
+}
+
+export type ContractFieldKey =
+  | "buyerNames"
+  | "sellerNames"
+  | "propertyAddress"
+  | "purchasePrice"
+  | "earnestMoney"
+  | "effectiveDate"
+  | "closingDate"
+  | "inspectionPeriod"
+  | "contingencies"
+  | "signatureIndicators"
+  | "referencedDisclosures"
+
+export type FindingConfidence = "verified" | "uncertain" | "missing"
+export type FindingReviewStatus = "pending_review" | "confirmed" | "corrected" | "rejected" | "needs_re_review" | "superseded"
+export type ContractFindingKind = "field" | "missing_information" | "conflicting_dates" | "ocr_required" | "unsupported" | "instruction_ignored" | "legal_disclaimer"
+
+export type ContractExtractedField = {
+  key: ContractFieldKey
+  label: string
+  value: string | null
+  confidence: FindingConfidence
+  evidence: string
+  documentId: string
+  version: number
+  sourceExcerpt: string
+}
+
+export type ContractFinding = {
+  id: string
+  documentId: string
+  version: number
+  kind: ContractFindingKind
+  fieldKey: ContractFieldKey | null
+  label: string
+  detail: string
+  evidence: string
+  confidence: FindingConfidence
+  status: FindingReviewStatus
+  originalValue: string | null
+  correctedValue: string | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+  reviewComment: string | null
+}
+
+export type ProposedFollowUp = {
+  id: string
+  documentId: string
+  version: number
+  title: string
+  description: string
+  dueAt: string | null
+  assignedTo: string | null
+  status: "pending_approval" | "approved" | "rejected" | "superseded"
+  createdTaskId: string | null
+  decidedBy: string | null
+  decidedAt: string | null
+  decisionComment: string | null
+}
+
+export type ContractAnalysisRun = {
+  id: string
+  documentId: string
+  version: number
+  mode: "mock"
+  startedAt: string
+  completedAt: string
+  actorId: string
+  extractionStatus: "not_started" | "pending_human_review" | "verified" | "ocr_required" | "unsupported" | "needs_re_review"
+  ocrRequired: boolean
+  unsupported: boolean
+  legalDetermination: false
+  externalCalls: 0
+  paidAiCalls: 0
+  sourceText: string
+  notes: string[]
+}
+
+export type DocumentExtraction = {
+  text: string
+  ocrRequired: boolean
+  unsupported: boolean
+  reason: string | null
+  kind: DocumentFileKind | null
+}
+
+export type DocumentIntelligence = {
+  extractionStatus: "not_started" | "pending_human_review" | "verified" | "ocr_required" | "unsupported" | "needs_re_review"
+  fields: { key: string; value: string; evidence: string }[]
+  missingSignatures: { label: string; evidence: string }[]
+  missingRequirements: { label: string; evidence: string }[]
+  dates: { label: string; value: string; evidence: string }[]
+  contingencies: { label: string; status: string; evidence: string }[]
+  checklist: { label: string; satisfied: boolean; evidence: string }[]
+  findings: { label: string; evidence: string; verified: boolean }[]
+  humanVerified: boolean
+  analysisMode?: "mock" | null
+  currentVersion?: number | null
+  ocrRequired?: boolean
+  extractedText?: string
+  extractedFields?: ContractExtractedField[]
+  reviewQueue?: ContractFinding[]
+  proposedFollowUps?: ProposedFollowUp[]
+  analysisHistory?: ContractAnalysisRun[]
+  legalDisclaimer?: string
+  lastAnalyzedAt?: string | null
+  lastAnalyzedVersion?: number | null
+}
+
 export type DocumentRecord = {
   id: string
   clientId: string
@@ -349,6 +511,19 @@ export type DocumentRecord = {
   content: string
   uploadedBy: string | null
   updatedAt: string
+  category?: DocumentCategory
+  comments?: DocumentComment[]
+  versions?: DocumentVersion[]
+  submittedBy?: string | null
+  reviewerId?: string | null
+  approvalId?: string | null
+  storageId?: string | null
+  mimeType?: string | null
+  sizeBytes?: number | null
+  sanitizedFileName?: string | null
+  originalFileName?: string | null
+  fileKind?: DocumentFileKind | null
+  intelligence?: DocumentIntelligence
 }
 
 export type Approval = {
@@ -460,6 +635,12 @@ export type BusinessRules = {
   underwritingParameters: { key: string; value: string }[]
   rejectionConditions: string[]
   escalationConditions: string[]
+  minValue: number | null
+  maxValue: number | null
+  minEquityPercent: number | null
+  minOwnershipYears: number | null
+  exclusions: string[]
+  scoringWeights: ScoringWeights
 }
 
 export type WorkflowStageConfig = {
@@ -618,6 +799,9 @@ export type OsState = {
   campaigns: ProspectingCampaign[]
   opportunities: Opportunity[]
   discoveryRuns: DiscoveryRun[]
+  discoverySchedules: DiscoverySchedule[]
+  datasetImports: DatasetImport[]
+  adapterUsage: AdapterUsageRecord[]
   deals: Deal[]
   tasks: Task[]
   messages: Message[]
@@ -655,6 +839,14 @@ export type OsAction =
   | { type: "resetClock" }
   | { type: "resetSandbox"; confirm: boolean }
   | { type: "uploadDocument"; dealId: string; folder: string; name: string; content: string }
+  | { type: "registerDocumentFile"; dealId: string; category: DocumentCategory; fileName: string; mimeType: string; sizeBytes: number; storageId: string; fileKind: DocumentFileKind }
+  | { type: "uploadDocumentVersion"; documentId: string; fileName?: string; content?: string; storageId?: string; mimeType?: string; sizeBytes?: number; fileKind?: DocumentFileKind }
+  | { type: "submitDocument"; documentId: string; comment: string }
+  | { type: "decideDocumentReview"; documentId: string; decision: "Approved" | "Revision Required"; comment: string }
+  | { type: "addDocumentComment"; documentId: string; comment: string }
+  | { type: "analyzeDocument"; documentId: string }
+  | { type: "reviewContractFinding"; documentId: string; findingId: string; decision: "confirmed" | "corrected" | "rejected"; correctedValue?: string; comment: string }
+  | { type: "decideProposedFollowUp"; documentId: string; proposalId: string; decision: "approved" | "rejected"; comment: string; assignedTo?: string }
   | { type: "changeStage"; dealId: string; stage: string }
   | { type: "reassignTask"; taskId: string; assignedTo: string }
   | { type: "runScenario"; scenario: "A" | "B" | "C" | "D" | "H" }
@@ -688,12 +880,63 @@ export type OsAction =
   | { type: "saveCampaignCriteria"; campaignId: string; name?: string; sourceId?: string; targetCount?: number; assignedVaId?: string | null; reviewProcedure?: CampaignReviewProcedure; criteria: ProspectingCriteria }
   | { type: "publishCampaign"; campaignId: string }
   | { type: "runDiscovery"; campaignId: string; sourceId?: string; csvText?: string }
+  | { type: "saveLeadSourceMapping"; sourceId: string; fieldMapping: Record<string, string>; clientId?: string }
+  | { type: "previewPropertyDataset"; sourceId: string; fileName: string; csvText?: string; rows?: Record<string, string>[]; fieldMapping?: Record<string, string>; clientId?: string }
+  | { type: "importPropertyDataset"; campaignId: string; sourceId: string; fileName: string; csvText?: string; rows?: Record<string, string>[]; fieldMapping?: Record<string, string>; clientId?: string }
+  | { type: "recordReferralIntake"; campaignId: string; ownerName: string; address: string; city: string; state: string; zip: string; phone?: string; permission: LeadPermission; notes?: string; clientId?: string }
+  | { type: "recordInboundSellerIntake"; campaignId: string; ownerName: string; address: string; city: string; state: string; zip: string; phone?: string; permission: LeadPermission; notes?: string; clientId?: string }
+  | { type: "runMockPropertyAdapter"; campaignId: string; sourceId: string; adapterId: string; clientId?: string }
+  | { type: "saveDiscoverySchedule"; campaignId: string; sourceId: string; cadence: "daily" | "weekly"; enabled: boolean; clientId?: string }
+  | { type: "evaluateDiscoverySchedules"; clientId?: string }
   | { type: "reviewOpportunity"; opportunityId: string; comment: string; fields?: Partial<Pick<Opportunity, "ownerName" | "address" | "city" | "state" | "zip" | "propertyType" | "estimatedValue" | "estimatedEquityPercent" | "ownershipYears" | "permission">> }
   | { type: "submitOpportunityResearch"; opportunityId: string; findings: string }
   | { type: "approveOpportunity"; opportunityId: string; comment: string }
   | { type: "rejectOpportunity"; opportunityId: string; comment: string }
   | { type: "transferOpportunity"; opportunityId: string; assignedVaId?: string | null }
   | { type: "surfaceDeadLeadOpportunities"; campaignId?: string }
+
+export type DiscoverySchedule = {
+  id: string
+  clientId: string
+  campaignId: string
+  sourceId: string
+  cadence: "daily" | "weekly"
+  enabled: boolean
+  automaticExternalExecution: false
+  lastEvaluatedAt: string | null
+  lastRunKey: string | null
+  lastRunId: string | null
+  notes: string
+}
+
+export type DatasetImport = {
+  id: string
+  clientId: string
+  sourceId: string
+  campaignId: string
+  fileName: string
+  importedAt: string
+  importedBy: string
+  rowCount: number
+  accepted: number
+  reviewRequired: number
+  duplicates: number
+  rejected: number
+  fieldMapping: Record<string, string>
+  provenance: string
+}
+
+export type AdapterUsageRecord = {
+  id: string
+  clientId: string
+  adapterId: string
+  sourceId: string
+  mode: "mock"
+  requestedAt: string
+  resultCount: number
+  externalCalls: 0
+  error: string | null
+}
 
 export type ScenarioResult = {
   scenario: string

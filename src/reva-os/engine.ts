@@ -1,10 +1,11 @@
 import { seedOsState } from "./seed.ts"
-import type { Activity, Approval, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
+import type { Activity, Approval, DocumentExtraction, Notification, OsAction, OsState, Person, Role, ScenarioResult, Task } from "./types.ts"
 import { canViewTaskCollaboration } from "./collaboration.ts"
 import { actingPerson, hasPermission, mismatchedWorkspaceAction, workspaceMember } from "./permissions.ts"
 import { navigationContextFromAccess, visibleRevaPages } from "../accounts/navigation.ts"
 import { roleProductCeiling } from "../accounts/roles.ts"
 import { evaluateWorkspaceNotifications, notificationBelongsToActor } from "./notifications.ts"
+import { applyDocumentAction } from "./document-center.ts"
 import { applyLeadAction } from "./lead-actions.ts"
 import { applyWorkspaceAction, publishedWorkspaceConfig } from "./workspace-config.ts"
 import { evaluateStageTransition, type StageTransitionEvaluation } from "./workflow.ts"
@@ -30,6 +31,10 @@ export function scoped(state: OsState, clientId = state.selectedClientId) {
     properties: (state.properties ?? []).filter((row) => row.clientId === clientId),
     opportunities: (state.opportunities ?? []).filter((row) => row.clientId === clientId),
     campaigns: (state.campaigns ?? []).filter((row) => row.clientId === clientId),
+    leadSources: (state.leadSources ?? []).filter((row) => row.clientId === clientId),
+    discoveryRuns: (state.discoveryRuns ?? []).filter((row) => row.clientId === clientId),
+    discoverySchedules: (state.discoverySchedules ?? []).filter((row) => row.clientId === clientId),
+    datasetImports: (state.datasetImports ?? []).filter((row) => row.clientId === clientId),
     deals: state.deals.filter((row) => row.clientId === clientId),
     tasks: state.tasks.filter((row) => row.clientId === clientId),
     messages: state.messages.filter((row) => row.clientId === clientId && (state.perspective === "csm" || !row.internal)),
@@ -609,43 +614,10 @@ export function applyAction(current: OsState, action: OsAction): { state: OsStat
       state.simulatedNow = seedOsState().simulatedNow
       return { state }
     }
-    if (action.type === "uploadDocument") {
-      if (!hasPermission(state, "documents")) return { state: current, error: "The current sandbox role does not have documents permission in the active workspace configuration." }
-      if (!canSeeDeal(state, action.dealId)) return { state: current, error: "Deal is outside the selected client workspace." }
-      if (!action.content.trim() || action.content.length > 20000) return { state: current, error: "Upload a text document under 20,000 characters." }
-      const existing = state.documents.find((row) => row.dealId === action.dealId && row.folder === action.folder && row.name === action.name)
-      if (existing) {
-        existing.version += 1
-        existing.content = action.content
-        existing.status = "Uploaded"
-        existing.uploadedBy = actor.id
-        existing.updatedAt = state.simulatedNow
-      } else {
-        state.documents.unshift({
-          id: id("D"),
-          clientId: state.selectedClientId,
-          dealId: action.dealId,
-          folder: action.folder,
-          name: action.name,
-          version: 1,
-          status: "Uploaded",
-          content: action.content,
-          uploadedBy: actor.id,
-          updatedAt: state.simulatedNow,
-        })
-      }
-      const deal = state.deals.find((row) => row.id === action.dealId)
-      if (deal?.blocked && action.folder.includes("Inspections") && deal.blockedReason?.includes("Inspection")) {
-        deal.blocked = false
-        deal.blockedReason = null
-        const task = state.tasks.find((row) => row.dealId === deal.id && row.status === "Blocked")
-        if (task) {
-          task.status = "In Progress"
-          task.waitingOn = "VA"
-        }
-      }
-      activity(state, { clientId: state.selectedClientId, dealId: action.dealId, taskId: null, actorId: actor.id, text: `${actor.name} uploaded ${action.name}.` })
-      evaluateWorkspaceNotifications(state, state.selectedClientId)
+    if (action.type === "uploadDocument" || action.type === "registerDocumentFile" || action.type === "uploadDocumentVersion" || action.type === "submitDocument" || action.type === "decideDocumentReview" || action.type === "addDocumentComment" || action.type === "analyzeDocument" || action.type === "reviewContractFinding" || action.type === "decideProposedFollowUp") {
+      const documentResult = applyDocumentAction(state, action)
+      if (!documentResult) return { state: current, error: "Unknown action." }
+      if (documentResult.error) return { state: current, error: documentResult.error }
       return { state }
     }
     if (action.type === "changeStage") {
@@ -797,6 +769,29 @@ function runScenario(start: OsState, scenario: "A" | "B" | "C" | "D" | "H"): { s
     return { state, scenario: { scenario: "H", status: isolated ? "passed" : "failed", expected: "PurchRock views and isolation checks exclude Northline records.", actual: isolated ? "Client records stayed isolated in the engine." : "A Northline record leaked into PurchRock scope.", logs: ["scoped purchrock", "isolateRecord"] } }
   } catch (error) {
     return { state: start, scenario: { scenario, status: "failed", expected: "Scenario steps complete without error.", actual: error instanceof Error ? error.message : "Scenario failed.", logs } }
+  }
+}
+
+export function analyzeDocumentWithExtraction(current: OsState, documentId: string, extraction: DocumentExtraction): { state: OsState; error?: string } {
+  if (mismatchedWorkspaceAction(current.selectedClientId, { type: "analyzeDocument" })) {
+    return { state: current, error: "Cross-client workspace access rejected." }
+  }
+  if (current.accessAccountId && (!current.actingPersonId || current.identityMappingStatus === "ambiguous" || current.identityMappingStatus === "unmapped")) {
+    return { state: current, error: current.identityMappingReason || "This account is not mapped to a workspace person." }
+  }
+  const state = clone(current)
+  try {
+    if (state.accessAccountId && (!state.actingPersonId || state.identityMappingStatus === "ambiguous" || state.identityMappingStatus === "unmapped")) {
+      return { state: current, error: state.identityMappingReason || "This account is not mapped to a workspace person." }
+    }
+    actorFor(state)
+    if (!workspaceMember(state, state.selectedClientId)) return { state: current, error: "The acting user is outside the selected client workspace." }
+    const documentResult = applyDocumentAction(state, { type: "analyzeDocument", documentId }, extraction)
+    if (!documentResult) return { state: current, error: "Unknown action." }
+    if (documentResult.error) return { state: current, error: documentResult.error }
+    return { state }
+  } catch (error) {
+    return { state: current, error: error instanceof Error ? error.message : "Document analysis failed." }
   }
 }
 

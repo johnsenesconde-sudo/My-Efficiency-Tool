@@ -1,5 +1,4 @@
 import assert from "node:assert/strict"
-import fs from "node:fs"
 import test from "node:test"
 import { applyAction } from "../src/reva-os/engine.ts"
 import { seedOsState } from "../src/reva-os/seed.ts"
@@ -203,16 +202,16 @@ test("blocked-deal and closing protections remain in force", () => {
   assert.equal(moved.error, undefined)
 })
 
-test("live store clone keeps PurchRock on published version 1 and Northline unpublished", () => {
-  const live = JSON.parse(fs.readFileSync(".data/reva-os.json", "utf8")) as OsState
-  const purchrock = applicableWorkflowForDeal({ ...live, selectedClientId: "purchrock", perspective: "csm" }, "PR-2026-001")
+test("isolated published PurchRock fixture keeps workflow version 1 and Northline unpublished", () => {
+  const isolated = publishWorkspace(seedOsState(), "purchrock")
+  const purchrock = applicableWorkflowForDeal({ ...isolated, selectedClientId: "purchrock", perspective: "csm" }, "PR-2026-001")
   assert.equal(purchrock.available, true)
   assert.equal(purchrock.workflowVersion, 1)
   assert.equal(purchrock.source, "published-snapshot")
-  assert.equal(live.deals.every((row) => row.workflowVersion === 1), true)
-  const northline = applicableWorkflowForDeal({ ...live, selectedClientId: "northline", perspective: "csm" }, "NL-2026-001")
+  assert.equal(isolated.deals.every((row) => row.workflowVersion === 1), true)
+  const northline = applicableWorkflowForDeal({ ...isolated, selectedClientId: "northline", perspective: "csm" }, "NL-2026-001")
   assert.equal(northline.available, false)
   assert.match(northline.reason ?? "", /never been published|Under Review/)
-  assert.equal(workspacePipelineStages({ ...live, selectedClientId: "northline" }, "northline").length, 0)
-  assert.equal(workspacePipelineStages({ ...live, selectedClientId: "purchrock" }, "purchrock").includes("Contact Attempted"), true)
+  assert.equal(workspacePipelineStages({ ...isolated, selectedClientId: "northline" }, "northline").length, 0)
+  assert.equal(workspacePipelineStages({ ...isolated, selectedClientId: "purchrock" }, "purchrock").includes("Contact Attempted"), true)
 })

@@ -9,7 +9,7 @@ import { assignProviderPassword, provisionTestLogin, provisioningStatus, revokeP
 import { isPermanentTestAccountId, isProtectedSuperAdminAccount } from "../src/accounts/test-accounts.ts"
 import { bootstrapSecretMatches, listSandboxWorkspaces, loadAccountDirectory, loadBootstrapSecret, mutateAccountDirectory, saveAccountDirectory } from "./account-store.ts"
 import { reportPersonMappings } from "../src/accounts/person-mapping.ts"
-import { loadOsState } from "./reva-os-store.ts"
+import { loadOsState, OsStoreLoadError } from "./reva-os-store.ts"
 import { requireAuthUser } from "./auth.ts"
 
 const AUTH_DIRECTORY_BLOCKED = "Auth user lookup is blocked. A server-side privileged credential is not configured, so this screen cannot list other Auth users."
@@ -473,7 +473,7 @@ export function accountPlugin(env: EnvMap): Plugin {
     middlewares.use((req, res, next) => {
       void handle(req, res, env).then((handled) => {
         if (!handled) next()
-      }).catch(() => json(res, 500, { ok: false, error: "The account backend failed." }))
+      }).catch((error) => json(res, 500, { ok: false, error: error instanceof OsStoreLoadError ? error.message : "The account backend failed." }))
     })
   }
   return {

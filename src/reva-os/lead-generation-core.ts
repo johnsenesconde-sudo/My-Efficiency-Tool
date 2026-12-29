@@ -1,5 +1,6 @@
 import { parseCsv } from "./lead-enrichment-core.ts"
 import { SYNTHETIC_PROPERTY_DATASET, type SyntheticPropertyRecord } from "./lead-generation-fixtures.ts"
+import { applicableQualificationConfig, qualifyWithBusinessRules } from "./lead-generation-v2.ts"
 import { SCORE_VERSION, defaultProspectingCriteria, normalizeKey, outreachAllowed } from "./lead-model.ts"
 import type {
   DiscoveryRun,
@@ -303,9 +304,12 @@ export function discoverOpportunities(input: {
 }) {
   const criteria = publishedCriteria(input.campaign)
   if (!criteria) throw new Error("Discovery requires published client-approved criteria.")
+  const qualification = applicableQualificationConfig(input.state, input.campaign.clientId)
+  if (qualification.errors.length) throw new Error(`Published business rules are invalid: ${qualification.errors.join(" ")}`)
   const scoped = input.records.filter((row) => row.clientId === input.campaign.clientId)
   const opportunities: Opportunity[] = scoped.map((record) => {
     const scored = scoreOpportunity(record, criteria)
+    const qualified = qualifyWithBusinessRules(record, scored, qualification)
     const duplicates = duplicateCandidates(scoped, record)
     return {
       id: `OPP-${input.runId.slice(-6)}-${record.id}`,
@@ -334,20 +338,23 @@ export function discoverOpportunities(input: {
       listingStatus: record.listingStatus,
       permission: record.permission,
       restrictions: record.restrictions,
-      match: scored.match,
+      match: qualified.match,
       score: scored.score,
       scoreVersion: scored.scoreVersion,
       factors: scored.factors,
-      missing: scored.missing,
+      missing: qualified.missing,
       conflicts: scored.conflicts,
       duplicateCandidateIds: duplicates,
-      status: statusFor(record, scored.match),
+      status: statusFor(record, qualified.match),
       original: record.original,
       reviewComments: [],
       reviewedBy: null,
       transferredLeadId: null,
       assignedVaId: input.campaign.assignedVaId,
       createdAt: input.now,
+      businessRuleVersion: qualification.version,
+      businessRuleOrigin: qualification.origin,
+      qualificationExplanation: qualified.explanation,
     }
   })
   const run: DiscoveryRun = {
@@ -372,6 +379,8 @@ export function discoverOpportunities(input: {
     createdBy: "",
     externalCalls: 0,
     synthetic: input.sourceId.endsWith("-src-synthetic"),
+    businessRuleVersion: qualification.version,
+    scheduleId: null,
   }
   return { opportunities, run, outreachAuthorized: opportunities.some((row) => outreachAllowed(row.permission, row.restrictions) && row.match === "matching") }
 }

@@ -36,6 +36,10 @@ Current automated tests:
 - `tests/reva-os-uat.test.ts`
 - `tests/lead-enrichment.test.ts`
 - `tests/lead-generation.test.ts`
+- `tests/lead-generation-v2.test.ts`
+- `tests/document-center-v2.test.ts`
+- `tests/contract-intelligence-v1.test.ts`
+- `tests/reva-os-store.test.ts`
 
 On 22 December 2026, after the Client Workspaces UAT audit, `npm test` passed 45 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded.
 
@@ -148,6 +152,17 @@ SYN-UAT-1,Duplicate Broker,desk@purchrockrealty.test,5550001111,broker,PurchRock
 5. Client Test Account `purchrock.admin@example.test`: sign in, open **Lead Management**, upload the synthetic CSV, click **Process Lead List**, approve or reject rows, and download CSV. Confirm **AI Automation Center** is absent. Open `#/reva/automations` and confirm denial. Confirm Northline cannot be selected.
 6. On every account, try a `.txt` file and confirm an error. Try **Process Lead List** without the authorization checkbox and confirm the button stays disabled. Do not reset `.data/reva-os.json` or `.data/reva-accounts.json`.
 
+
+### Document Center beginner UAT with fictional files
+
+Use existing designated test accounts. Do not paste passwords into chat or docs. Use only the fictional files in `tests/fixtures/document-center-uat`. Do not restore `.data/reva-os.json`. Do not mark UAT passed from automated tests.
+
+1. Confirm `http://127.0.0.1:1234/` is served from `C:\Users\Admin\Desktop\AI Project`.
+2. Sign in as VA Test Account `purchrock.va@example.test`.
+3. Open Real Estate OS, choose PurchRock, then open **Document Center**.
+4. Confirm seeded `D-1` is still listed. `D-6kdt66` is not in the current live store.
+5. Click **Upload document**, choose deal `PR-2026-005`, choose **Purchase Contracts**, and upload `FICTIONAL_SANDBOX_ONLY_Purchase_Contract_Willow_Creek.pdf`.
+6. Continue the remaining checklist in `docs/DOCUMENT_CENTER_UAT.md` and `docs/FICTIONAL_UAT_FILES.md`.
 
 ## Pass rules
 
@@ -414,3 +429,33 @@ Full UAT table: `docs/CLIENT_WORKSPACES_UAT.md`. Classification: FAIL.
 - Enrichment handoff now adds a new lead when the address already exists and flags `shared_address_review`.
 - `npm test` passed 284 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
 - Signed-in Lead Generation and Lead Management UI remains unverified. The agent browser showed Sign in.
+
+## Lead Generation V2 checks recorded on 29 December 2026
+
+- `tests/lead-generation-v2.test.ts` covers published-rule consumption, draft-versus-snapshot isolation, different client criteria, CSV/XLSX-style import and provenance, missing-information review, duplicate independence, restricted and unknown permission gates, idempotent Lead Management handoff, crafted `clientId` rejection, mock adapter zero external calls, and local schedule duplicate prevention.
+- Existing V1 demo discovery tests remained in the suite.
+- `npm test` passed 296 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Signed-in Lead Generation V2 UI remains unverified. The agent browser showed Sign in.
+- Dataset import mapping is covered in the engine and preview helper. The current UI uses suggested aliases and does not yet expose a full column-mapping editor.
+
+## Document Center V2 checks recorded on 29 December 2026
+
+- `tests/document-center-v2.test.ts` covers valid and invalid uploads, path-safe storage identifiers, preservation of `D-1` / `D-2` / `D-NL-1`, duplicate filenames, independent document IDs, version history, VA submission, designated Client review, revision comments, rejection of revision comments shorter than 8 characters, missing historical comments, notifications, workspace isolation, search, and untrusted comment storage.
+- `npm test` passed 311 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated `/api/reva-os/documents/upload` and `/api/reva-os/documents/file` returned 401.
+- Signed-in Document Center UI remains unverified. The agent browser showed Sign in.
+- Manual checklist: `docs/DOCUMENT_CENTER_UAT.md`.
+- Later on 29 December 2026, Document Center now explains that Request revision needs a reviewer comment of at least 8 characters. `npm test` passed 312 tests. Lint completed with existing warnings. Build succeeded. Signed-in review UI remains unverified.
+- Later the same day, Document Center gained a split-view layout, four detail tabs, and previous-version file requests. New checks cover independent display titles, amber waiting statuses, previous-version storage lookup, document-id activity history, and analysis bound to document and version. `npm test` reported 327 passed and 3 failed. The failures remain the live-store checks for `D-6kdt66`, Cedar Demo, and PurchRock published version 1. Lint completed with existing warnings. Build succeeded. Signed-in Document Center UI remains unverified.
+- Later the same day, `loadOsState()` was changed to fail closed on an unreadable existing store, and automated tests were isolated from the live server and live `.data` files. `tests/reva-os-store.test.ts` covers missing-file bootstrap in a temp directory and confirms a corrupt existing store is not overwritten. Recovery denial checks use an isolated temporary accounts file and a random local port. `npm test` passed 335 tests. Lint completed with existing warnings. Build succeeded. Live hashes stayed `072BBFA3A5CCCA20D080E8E5874E63FB7475DDF02AF4CEC4A425364329FA0F2F` for the OS store and `1711E6CB7788B9F45BAD98650A94D11FC400E5007A0357D212F5EB1BF5035F18` for accounts. Document Center UAT remains open.
+
+## Contract Intelligence V1 checks recorded on 29 December 2026
+
+- `tests/contract-intelligence-v1.test.ts` covers PDF/DOCX/hex text extraction, OCR flags, field-to-document-version binding, missing information, conflicting dates, unsupported documents, ignored document instructions, no legal-validity determination, VA finding review, VA denial of proposed-task approval, Client approval creating a task, cross-workspace rejection, version re-review, persistence, zero paid or external calls, and analysis of existing `D-1`.
+- After Mock V1 implementation, `npm test` first passed 325 tests while the live store still contained `D-6kdt66`. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated `POST /api/reva-os/documents/analyze` returned 401.
+- A later read found `.data/reva-os.json` rewritten at 3:03:34 PM to seed records only. `D-6kdt66` and Cedar Demo were absent. Stored PDF bytes remained under `.data/reva-documents/`. No backup of the previous store was found. This pass did not restore or reset the store.
+- After that rewrite, `npm test` reported 322 passed and 3 failed. The failures are live-store checks for `D-6kdt66`, Cedar Demo, and PurchRock published version 1.
+- Later the same day, those live-store checks were moved to isolated fixtures. The live store was not restored. `D-6kdt66` remains missing from `.data/reva-os.json`.
+- Signed-in Contract Intelligence UI remains unverified. The agent browser showed Sign in.
+- Manual checklist: `docs/CONTRACT_INTELLIGENCE_UAT.md`.

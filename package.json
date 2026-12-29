@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --test tests/integration.test.ts tests/dead-lead.test.ts tests/acquisitions.test.ts tests/accounts.test.ts tests/accounts-phase2.test.ts tests/accounts-test-logins.test.ts tests/account-identity.test.ts tests/navigation.test.ts tests/recovery.test.ts tests/reva-os.test.ts tests/reva-os-workspaces.test.ts tests/reva-os-tasks.test.ts tests/reva-os-task-workspace.test.ts tests/reva-os-review.test.ts tests/reva-os-csm-revision.test.ts tests/reva-os-feedback.test.ts tests/reva-os-permissions.test.ts tests/reva-os-workflow.test.ts tests/reva-os-notifications.test.ts tests/reva-os-readiness.test.ts tests/reva-os-uat.test.ts tests/lead-enrichment.test.ts tests/lead-generation.test.ts",
+    "test": "node --experimental-strip-types --test tests/integration.test.ts tests/dead-lead.test.ts tests/acquisitions.test.ts tests/accounts.test.ts tests/accounts-phase2.test.ts tests/accounts-test-logins.test.ts tests/account-identity.test.ts tests/navigation.test.ts tests/recovery.test.ts tests/reva-os.test.ts tests/reva-os-workspaces.test.ts tests/reva-os-tasks.test.ts tests/reva-os-task-workspace.test.ts tests/reva-os-review.test.ts tests/reva-os-csm-revision.test.ts tests/reva-os-feedback.test.ts tests/reva-os-permissions.test.ts tests/reva-os-workflow.test.ts tests/reva-os-notifications.test.ts tests/reva-os-readiness.test.ts tests/reva-os-uat.test.ts tests/lead-enrichment.test.ts tests/lead-generation.test.ts tests/lead-generation-v2.test.ts tests/document-center-v2.test.ts tests/contract-intelligence-v1.test.ts tests/reva-os-store.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

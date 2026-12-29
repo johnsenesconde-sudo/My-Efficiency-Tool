@@ -163,6 +163,9 @@ export function projectOsState(state: OsState, access: AccessContext, directory:
       ? inScope(state.opportunities ?? []).filter((row) => Boolean(identity.actingPersonId) && row.assignedVaId === identity.actingPersonId)
       : inScope(state.opportunities ?? []),
     discoveryRuns: inScope(state.discoveryRuns ?? []),
+    discoverySchedules: inScope(state.discoverySchedules ?? []),
+    datasetImports: inScope(state.datasetImports ?? []),
+    adapterUsage: inScope(state.adapterUsage ?? []),
     deals: inScope(state.deals),
     tasks,
     messages: inScope(state.messages),
@@ -209,6 +212,10 @@ export function authorizeOsAction(state: OsState, action: OsAction, access: Acce
       const task = state.tasks.find((row) => row.id === action.taskId)
       if (task && !clientAllowed(access, task.clientId)) return "Unauthorized workspace identifier."
     }
+    if ("documentId" in action && typeof action.documentId === "string") {
+      const document = state.documents.find((row) => row.id === action.documentId)
+      if (document && !clientAllowed(access, document.clientId)) return "Unauthorized workspace identifier."
+    }
     if ("leadId" in action && typeof action.leadId === "string") {
       const lead = state.leads.find((row) => row.id === action.leadId)
       if (lead && !clientAllowed(access, lead.clientId)) return "Unauthorized workspace identifier."
@@ -216,6 +223,10 @@ export function authorizeOsAction(state: OsState, action: OsAction, access: Acce
     if ("campaignId" in action && typeof action.campaignId === "string") {
       const campaign = (state.campaigns ?? []).find((row) => row.id === action.campaignId)
       if (campaign && !clientAllowed(access, campaign.clientId)) return "Unauthorized workspace identifier."
+    }
+    if ("sourceId" in action && typeof action.sourceId === "string") {
+      const source = (state.leadSources ?? []).find((row) => row.id === action.sourceId)
+      if (source && !clientAllowed(access, source.clientId)) return "Unauthorized workspace identifier."
     }
     if ("opportunityId" in action && typeof action.opportunityId === "string") {
       const opportunity = (state.opportunities ?? []).find((row) => row.id === action.opportunityId)

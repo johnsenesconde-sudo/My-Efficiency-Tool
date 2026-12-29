@@ -184,7 +184,8 @@ function fieldSatisfied(value: unknown) {
 }
 
 function matchingDocument(state: OsState, deal: Deal, name: string): DocumentRecord | undefined {
-  return state.documents.find((row) => row.clientId === deal.clientId && row.dealId === deal.id && row.name === name)
+  const matches = state.documents.filter((row) => row.clientId === deal.clientId && row.dealId === deal.id && row.name === name)
+  return matches.find((row) => DOCUMENT_READY.has(row.status)) ?? matches[0]
 }
 
 function matchingTask(state: OsState, deal: Deal, title: string): Task | undefined {

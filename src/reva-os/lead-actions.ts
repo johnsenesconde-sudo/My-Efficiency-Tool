@@ -16,7 +16,19 @@ import {
   recordsFromSynthetic,
   validateCampaignInput,
   validateProspectingCriteria,
+  type DiscoveryInput,
 } from "./lead-generation-core.ts"
+import {
+  completeDiscoverySchedule,
+  defaultFieldMapping,
+  parseDatasetRows,
+  previewPropertyDataset,
+  recordsFromMappedRows,
+  sanitizeDatasetFileName,
+  schedulePeriodKey,
+  sourceAllowsLocalImport,
+} from "./lead-generation-v2.ts"
+import { liveProviderDisabled, runMockAdapter } from "./property-data-adapter.ts"
 import type {
   CampaignReviewProcedure,
   Lead,
@@ -43,6 +55,14 @@ const LEAD_ACTIONS = new Set([
   "rejectOpportunity",
   "transferOpportunity",
   "surfaceDeadLeadOpportunities",
+  "saveLeadSourceMapping",
+  "previewPropertyDataset",
+  "importPropertyDataset",
+  "recordReferralIntake",
+  "recordInboundSellerIntake",
+  "runMockPropertyAdapter",
+  "saveDiscoverySchedule",
+  "evaluateDiscoverySchedules",
 ])
 
 function id(prefix: string) {
@@ -137,12 +157,50 @@ function reviewerFor(state: OsState, campaign: ProspectingCampaign | undefined) 
   return state.people.find((row) => row.id === client?.assignedCsmId) ?? state.people.find((row) => row.clientId === state.selectedClientId && row.role === "csm") ?? null
 }
 
+function commitDiscovery(state: OsState, actor: Person, campaign: ProspectingCampaign, sourceId: string, records: DiscoveryInput[], scheduleId: string | null = null) {
+  const runId = id("DR")
+  const discovered = discoverOpportunities({ state, campaign, records, runId, sourceId, now: state.simulatedNow })
+  discovered.run.createdBy = actor.id
+  discovered.run.scheduleId = scheduleId
+  const fresh = discovered.opportunities.filter((row) => !state.opportunities.some((existing) => existing.clientId === row.clientId && existing.campaignId === row.campaignId && existing.sourceRecordId === row.sourceRecordId && existing.status !== "Rejected"))
+  state.opportunities.unshift(...fresh)
+  state.discoveryRuns.unshift(discovered.run)
+  const reviewer = reviewerFor(state, campaign)
+  if (reviewer && fresh.some((row) => row.status === "Pending approval" || row.status === "Pending verification")) {
+    notify(state, {
+      clientId: state.selectedClientId,
+      userId: reviewer.id,
+      role: reviewer.role,
+      title: "Opportunity review required",
+      body: `${fresh.length} discovery record(s) from ${campaign.name} need human review. No outreach was sent.`,
+      priority: "High",
+      actionRequired: true,
+      href: "generation",
+      dedupeKey: `opportunity-review:${runId}:${reviewer.id}`,
+      relatedType: "campaign",
+      relatedId: campaign.id,
+    })
+  }
+  return { runId, freshCount: fresh.length, run: discovered.run }
+}
+
+function mappedRecordsFromAction(state: OsState, sourceId: string, csvText?: string, rows?: Record<string, string>[], fieldMapping?: Record<string, string>) {
+  const parsed = parseDatasetRows({ csvText, rows })
+  const source = state.leadSources.find((row) => row.id === sourceId && row.clientId === state.selectedClientId)
+  const mapping = { ...defaultFieldMapping(parsed.headers), ...(source?.fieldMapping ?? {}), ...(fieldMapping ?? {}) }
+  return { parsed, mapping, records: recordsFromMappedRows(parsed.rows, mapping, state.selectedClientId, sourceId) }
+}
+
 export function applyLeadAction(state: OsState, action: OsAction): { error?: string } | null {
   if (!LEAD_ACTIONS.has(action.type)) return null
   const actor = actingPerson(state)
   if (!actor) return { error: "No sandbox person exists for this client and perspective." }
   const recordsError = requireRecords(state)
   if (recordsError) return { error: recordsError }
+  state.discoverySchedules = Array.isArray(state.discoverySchedules) ? state.discoverySchedules : []
+  state.datasetImports = Array.isArray(state.datasetImports) ? state.datasetImports : []
+  state.adapterUsage = Array.isArray(state.adapterUsage) ? state.adapterUsage : []
+  state.leadSources = (state.leadSources ?? []).map((source) => source.providerName ? source : { ...source, providerName: source.name, authorizationStatus: source.authorizationStatus ?? "authorized_local", connectionStatus: source.connectionStatus ?? source.state, lastSuccessfulImport: source.lastSuccessfulImport ?? null, fieldMapping: source.fieldMapping ?? {}, dataProvenance: source.dataProvenance ?? source.notes, usageRestrictions: source.usageRestrictions ?? [], duplicatePolicy: "independent_until_reviewed", errorHistory: source.errorHistory ?? [] })
 
   if (action.type === "createLead") {
     if (actor.role === "va") return { error: "A VA cannot create a lead record." }
@@ -341,10 +399,13 @@ export function applyLeadAction(state: OsState, action: OsAction): { error?: str
     if (!source.enabled || source.state === "Not Configured" || source.state === "Unavailable") {
       return { error: `${source.name} is ${source.state}. Mock discovery cannot use an unconfigured source.` }
     }
-    if (source.state === "Connected") return { error: "Connected discovery is not enabled in this local V1." }
+    if (source.state === "Connected") return { error: "Connected discovery is not enabled in this local sandbox." }
+    if (source.kind === "property_provider" || source.kind === "county_records") {
+      return { error: liveProviderDisabled(source.providerName || source.name) }
+    }
     let records = recordsFromSynthetic(state.selectedClientId)
     if (source.kind === "existing_leads") records = recordsFromLeads(state.leads, state.selectedClientId)
-    if (source.kind === "csv" || source.kind === "crm_export" || action.csvText) {
+    if (source.kind === "csv" || source.kind === "crm_export" || source.kind === "xlsx" || action.csvText) {
       if (!action.csvText?.trim()) return { error: "A CSV file is required for this source." }
       try {
         records = recordsFromCsv(action.csvText, state.selectedClientId)
@@ -353,28 +414,8 @@ export function applyLeadAction(state: OsState, action: OsAction): { error?: str
       }
     }
     if (source.kind === "manual") return { error: "Manual opportunities are entered as Lead Management records, then discovered from existing leads." }
-    const runId = id("DR")
-    const discovered = discoverOpportunities({ state, campaign, records, runId, sourceId, now: state.simulatedNow })
-    discovered.run.createdBy = actor.id
-    const fresh = discovered.opportunities.filter((row) => !state.opportunities.some((existing) => existing.clientId === row.clientId && existing.campaignId === row.campaignId && existing.sourceRecordId === row.sourceRecordId && existing.status !== "Rejected"))
-    state.opportunities.unshift(...fresh)
-    state.discoveryRuns.unshift(discovered.run)
-    const reviewer = reviewerFor(state, campaign)
-    if (reviewer && fresh.some((row) => row.status === "Pending approval" || row.status === "Pending verification")) {
-      notify(state, {
-        clientId: state.selectedClientId,
-        userId: reviewer.id,
-        role: reviewer.role,
-        title: "Opportunity review required",
-        body: `${fresh.length} discovery record(s) from ${campaign.name} need human review. No outreach was sent.`,
-        priority: "High",
-        actionRequired: true,
-        href: "generation",
-        dedupeKey: `opportunity-review:${runId}:${reviewer.id}`,
-        relatedType: "campaign",
-        relatedId: campaign.id,
-      })
-    }
+    if (source.kind === "referral" || source.kind === "inbound_form") return { error: "Use referral or inbound intake to add a local candidate for review." }
+    const committed = commitDiscovery(state, actor, campaign, sourceId, records)
     if (campaign.assignedVaId) {
       const va = state.people.find((row) => row.id === campaign.assignedVaId)
       if (va) {
@@ -387,7 +428,7 @@ export function applyLeadAction(state: OsState, action: OsAction): { error?: str
           priority: "Medium",
           actionRequired: true,
           href: "generation",
-          dedupeKey: `opportunity-research:${runId}:${va.id}`,
+          dedupeKey: `opportunity-research:${committed.runId}:${va.id}`,
           relatedType: "campaign",
           relatedId: campaign.id,
         })
@@ -559,6 +600,221 @@ export function applyLeadAction(state: OsState, action: OsAction): { error?: str
       }
     }
     activity(state, actor.id, `${actor.name} surfaced ${added} reactivation opportunit${added === 1 ? "y" : "ies"} from existing leads. No duplicate leads were created.`)
+    return {}
+  }
+
+  if (action.type === "saveLeadSourceMapping") {
+    if (!canConfigureCampaign(state, actor)) return { error: "This role cannot edit source field mapping." }
+    const source = state.leadSources.find((row) => row.id === action.sourceId && row.clientId === state.selectedClientId)
+    if (!source) return { error: "The selected source is not in this workspace." }
+    source.fieldMapping = action.fieldMapping
+    activity(state, actor.id, `${actor.name} saved field mapping for ${source.name}.`)
+    return {}
+  }
+
+  if (action.type === "previewPropertyDataset") {
+    if (actor.role === "va") return { error: "A VA cannot preview a property dataset import." }
+    const source = state.leadSources.find((row) => row.id === action.sourceId && row.clientId === state.selectedClientId)
+    if (!source) return { error: "The selected source is not in this workspace." }
+    try {
+      previewPropertyDataset({
+        state,
+        clientId: state.selectedClientId,
+        sourceId: source.id,
+        fileName: action.fileName,
+        csvText: action.csvText,
+        rows: action.rows,
+        fieldMapping: action.fieldMapping,
+      })
+    } catch (error) {
+      source.errorHistory.unshift({ at: state.simulatedNow, message: error instanceof Error ? error.message : "Preview failed." })
+      return { error: error instanceof Error ? error.message : "The dataset preview failed." }
+    }
+    return {}
+  }
+
+  if (action.type === "importPropertyDataset") {
+    if (actor.role === "va") return { error: "A VA cannot import a property dataset." }
+    const campaign = workspaceCampaign(state, action.campaignId)
+    if (!campaign) return { error: "Campaign is outside the selected client workspace." }
+    if (!publishedCriteria(campaign)) return { error: "Publish client-approved criteria before importing a dataset." }
+    const source = state.leadSources.find((row) => row.id === action.sourceId && row.clientId === state.selectedClientId)
+    if (!source) return { error: "The selected source is not in this workspace." }
+    if (!sourceAllowsLocalImport(source) && source.kind !== "xlsx") return { error: `${source.name} cannot accept a local dataset import.` }
+    try {
+      const preview = previewPropertyDataset({
+        state,
+        clientId: state.selectedClientId,
+        sourceId: source.id,
+        fileName: action.fileName,
+        csvText: action.csvText,
+        rows: action.rows,
+        fieldMapping: action.fieldMapping,
+      })
+      const mapped = mappedRecordsFromAction(state, source.id, action.csvText, action.rows, action.fieldMapping ?? preview.fieldMapping)
+      source.fieldMapping = mapped.mapping
+      const committed = commitDiscovery(state, actor, campaign, source.id, mapped.records)
+      source.lastSuccessfulImport = state.simulatedNow
+      source.connectionStatus = source.state
+      state.datasetImports.unshift({
+        id: id("IMP"),
+        clientId: state.selectedClientId,
+        sourceId: source.id,
+        campaignId: campaign.id,
+        fileName: sanitizeDatasetFileName(action.fileName),
+        importedAt: state.simulatedNow,
+        importedBy: actor.id,
+        rowCount: preview.rowCount,
+        accepted: committed.freshCount,
+        reviewRequired: preview.reviewRequired,
+        duplicates: preview.duplicates,
+        rejected: 0,
+        fieldMapping: mapped.mapping,
+        provenance: `${source.providerName} · ${sanitizeDatasetFileName(action.fileName)} · original values preserved`,
+      })
+      activity(state, actor.id, `${actor.name} imported ${preview.rowCount} untrusted dataset row(s) from ${sanitizeDatasetFileName(action.fileName)}. External calls: 0. No outreach was sent.`)
+    } catch (error) {
+      source.errorHistory.unshift({ at: state.simulatedNow, message: error instanceof Error ? error.message : "Import failed." })
+      return { error: error instanceof Error ? error.message : "The dataset import failed." }
+    }
+    return {}
+  }
+
+  if (action.type === "recordReferralIntake" || action.type === "recordInboundSellerIntake") {
+    if (actor.role === "va") return { error: "A VA cannot record intake candidates." }
+    const campaign = workspaceCampaign(state, action.campaignId)
+    if (!campaign) return { error: "Campaign is outside the selected client workspace." }
+    const sourceId = `${state.selectedClientId}-${action.type === "recordReferralIntake" ? "src-referral" : "src-inbound"}`
+    const source = state.leadSources.find((row) => row.id === sourceId && row.clientId === state.selectedClientId)
+    if (!source || !source.enabled) return { error: "The local intake source is not available in this workspace." }
+    const record: DiscoveryInput = {
+      id: id(action.type === "recordReferralIntake" ? "REF" : "INB"),
+      clientId: state.selectedClientId,
+      ownerName: action.ownerName.trim(),
+      phone: action.phone?.trim() || null,
+      address: action.address.trim(),
+      city: action.city.trim(),
+      state: action.state.trim(),
+      zip: action.zip.trim(),
+      county: "",
+      propertyType: "",
+      estimatedValue: null,
+      estimatedEquityPercent: null,
+      ownershipYears: null,
+      condition: null,
+      absenteeOwner: null,
+      vacant: null,
+      listingStatus: null,
+      permission: action.permission,
+      restrictions: action.permission === "denied" ? ["Do not contact"] : [],
+      original: {
+        ownerName: action.ownerName,
+        address: action.address,
+        city: action.city,
+        state: action.state,
+        zip: action.zip,
+        phone: action.phone ?? "",
+        permission: action.permission,
+        notes: action.notes ?? "",
+        intake: action.type,
+      },
+    }
+    if (!record.ownerName || !record.address) return { error: "Owner name and property address are required." }
+    commitDiscovery(state, actor, campaign, source.id, [record])
+    source.lastSuccessfulImport = state.simulatedNow
+    activity(state, actor.id, `${actor.name} recorded a local ${action.type === "recordReferralIntake" ? "referral" : "inbound seller"} candidate. Missing information requires review. No outreach was sent.`)
+    return {}
+  }
+
+  if (action.type === "runMockPropertyAdapter") {
+    if (actor.role === "va") return { error: "A VA cannot run a property data adapter." }
+    const campaign = workspaceCampaign(state, action.campaignId)
+    if (!campaign) return { error: "Campaign is outside the selected client workspace." }
+    const source = state.leadSources.find((row) => row.id === action.sourceId && row.clientId === state.selectedClientId)
+    if (!source) return { error: "The selected source is not in this workspace." }
+    if (source.state === "Connected") return { error: "A simulated live connection is not allowed." }
+    const result = runMockAdapter(action.adapterId, {
+      clientId: state.selectedClientId,
+      cities: campaign.criteria.cities,
+      states: campaign.criteria.states,
+      limit: 5,
+    })
+    state.adapterUsage.unshift({
+      id: id("ADP"),
+      clientId: state.selectedClientId,
+      adapterId: action.adapterId,
+      sourceId: source.id,
+      mode: "mock",
+      requestedAt: state.simulatedNow,
+      resultCount: result.records.length,
+      externalCalls: 0,
+      error: result.error,
+    })
+    if (!result.ok) {
+      source.errorHistory.unshift({ at: state.simulatedNow, message: result.error || "Mock adapter failed." })
+      return { error: result.error || "The mock adapter failed." }
+    }
+    commitDiscovery(state, actor, campaign, source.id, result.records)
+    source.lastSuccessfulImport = state.simulatedNow
+    source.connectionStatus = source.state
+    activity(state, actor.id, `${actor.name} ran mock adapter ${action.adapterId}. External calls: 0. Live provider access remains disabled.`)
+    return {}
+  }
+
+  if (action.type === "saveDiscoverySchedule") {
+    if (!canConfigureCampaign(state, actor)) return { error: "This role cannot configure discovery schedules." }
+    const campaign = workspaceCampaign(state, action.campaignId)
+    if (!campaign) return { error: "Campaign is outside the selected client workspace." }
+    const source = state.leadSources.find((row) => row.id === action.sourceId && row.clientId === state.selectedClientId)
+    if (!source) return { error: "The selected source is not in this workspace." }
+    const existing = state.discoverySchedules.find((row) => row.clientId === state.selectedClientId && row.campaignId === campaign.id && row.sourceId === source.id)
+    if (existing) {
+      existing.cadence = action.cadence
+      existing.enabled = action.enabled
+      existing.automaticExternalExecution = false
+      existing.notes = "Local schedule configuration only. This is not a continuously running production scheduler. Automatic external execution stays disabled."
+    } else {
+      state.discoverySchedules.unshift(completeDiscoverySchedule({
+        id: id("SCH"),
+        clientId: state.selectedClientId,
+        campaignId: campaign.id,
+        sourceId: source.id,
+        cadence: action.cadence,
+        enabled: action.enabled,
+      }))
+    }
+    activity(state, actor.id, `${actor.name} saved a local ${action.cadence} discovery schedule. Automatic external execution remains disabled.`)
+    return {}
+  }
+
+  if (action.type === "evaluateDiscoverySchedules") {
+    if (actor.role === "va") return { error: "A VA cannot evaluate discovery schedules." }
+    const schedules = state.discoverySchedules.filter((row) => row.clientId === state.selectedClientId && row.enabled)
+    let ran = 0
+    for (const schedule of schedules) {
+      schedule.lastEvaluatedAt = state.simulatedNow
+      schedule.automaticExternalExecution = false
+      const key = schedulePeriodKey(state.simulatedNow, schedule.cadence)
+      if (schedule.lastRunKey === key) continue
+      const source = state.leadSources.find((row) => row.id === schedule.sourceId && row.clientId === state.selectedClientId)
+      const campaign = workspaceCampaign(state, schedule.campaignId)
+      if (!source || !campaign) continue
+      if (source.kind === "property_provider" || source.kind === "county_records" || source.state === "Not Configured" || source.state === "Unavailable") {
+        schedule.lastRunKey = key
+        activity(state, actor.id, `Schedule ${schedule.id} skipped external execution because no authorized live provider is configured.`)
+        continue
+      }
+      if (source.kind !== "synthetic" && source.kind !== "existing_leads") {
+        schedule.lastRunKey = key
+        continue
+      }
+      const records = source.kind === "existing_leads" ? recordsFromLeads(state.leads, state.selectedClientId) : recordsFromSynthetic(state.selectedClientId)
+      const committed = commitDiscovery(state, actor, campaign, source.id, records, schedule.id)
+      schedule.lastRunKey = key
+      schedule.lastRunId = committed.runId
+      ran += 1
+    }
+    activity(state, actor.id, `${actor.name} evaluated local discovery schedules from the simulated clock. Runs started: ${ran}. This is not a production scheduler.`)
     return {}
   }
 

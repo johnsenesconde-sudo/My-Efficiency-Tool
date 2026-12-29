@@ -1,0 +1,4 @@
+FICTIONAL / SANDBOX ONLY
+This is a text file renamed to .exe for rejection testing.
+It is not a program and contains no executable payload.
+Document Center should reject the .exe extension.

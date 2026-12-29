@@ -1,6 +1,6 @@
 # Real Estate OS implementation progress
 
-Last updated: 28 December 2026. Lead Generation Center V1 and the Lead Management V2 foundation were implemented locally. Automated suite: 284 passed. Signed-in UAT remains pending. Tasks and Collaboration now uses a compact unique-record list and details drawer. Shared review UI now shows pending submissions and a labeled revision form. CSM cannot decide a Client-designated review. Signed-in collaboration UAT remains unverified. Lead List Enrichment now asks for an explicit reprocess confirmation when the same list was already submitted. A full system functional audit confirmed local Mock Lead Enrichment, engine collaboration, and public authentication gates. Signed-in UI remains unverified. Live n8n webhook `reva-real-estate-leads/v2` is not registered. Unknown contact permission is no longer treated as ambiguous DNC in the local Mock classifier. Full report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
+Last updated: 29 December 2026. Real Estate OS store loads now fail closed instead of seeding over an unreadable live file. Automated tests no longer call port 1234 or mutate the live `.data` stores. Document Center now uses a split-view workspace with Preview, AI Analysis, Review, and History tabs. Request revision still explains the 8-character comment requirement. Lead Generation V2 remains in the working tree. Automated suite: 335 passed. Signed-in UAT remains pending. Document Center UAT remains open. The live store was not restored. Tasks and Collaboration now uses a compact unique-record list and details drawer. Shared review UI now shows pending submissions and a labeled revision form. CSM cannot decide a Client-designated review. Signed-in collaboration UAT remains unverified. Lead List Enrichment now asks for an explicit reprocess confirmation when the same list was already submitted. A full system functional audit confirmed local Mock Lead Enrichment, engine collaboration, and public authentication gates. Signed-in UI remains unverified. Live n8n webhook `reva-real-estate-leads/v2` is not registered. Unknown contact permission is no longer treated as ambiguous DNC in the local Mock classifier. Full report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`.
 
 Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.md`. Notification timing, reminder, and escalation execution was implemented in the sandbox engine. Workspace readiness now lists every missing required onboarding item from persisted configuration. SOP text-file upload, submit-from-Published versioning, and deal-drawer migrate UI were added in the later re-audit. Signed-in UI remains unverified.
 
@@ -29,6 +29,9 @@ Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.
 - Deal stage changes enforce the published workflow for the deal's `workflowVersion`, including required fields, documents, tasks, approvals, dependencies, and responsible roles. Pipeline, Overview, and deal details read that same published workflow. Signed-in UI remains unverified.
 - Published workspace notification rules now execute business-hours delivery, reminder intervals, and supported CSM escalations from the simulated clock. Draft rules do not override a published snapshot. Signed-in UI remains unverified.
 - Workspace readiness is calculated from persisted configuration and lists every missing or invalid required item. Submit and publish still enforce server-side validation and now return every remaining error. An optional starter kit can fill empty required records without publishing. Signed-in UI remains unverified.
+- Lead Generation Center V1 synthetic discovery, scoring, review, and Lead Management handoff. Signed-in UI remains unverified.
+- Lead Generation V2 published business-rule qualification, dataset preview/import, source metadata, mock adapters with zero external calls, and local schedule configuration. Signed-in UI remains unverified.
+- Document Center V2 local PDF/DOCX/image upload, private sandbox storage, preview, download, search, categories, versions, comments, submission, designated review, and notifications. Existing document IDs were preserved. Request revision stays disabled until the designated reviewer types at least 8 characters, and the page explains that requirement. The page now uses a compact split view and four detail tabs. Selecting a previous version opens that stored file. Signed-in UI remains unverified.
 
 ## Implemented but unverified in a signed-in browser
 
@@ -36,12 +39,13 @@ Client Workspaces UAT classification: **FAIL**. See `docs/CLIENT_WORKSPACES_UAT.
 - Role switcher, notifications, deal drawer, task form with VA assignee selector, task review queues, approval actions, VA revision feedback, VA submission comments on Overview
 - Persistence through `.data/reva-os.json`
 - Client Workspaces directory and configuration dashboard
+- Lead Generation Center V2 import, source manager, mock adapter, and schedule controls
 
 File persistence was verified on 22 December 2026: the store hash survived homepage refresh and a restart of this Vite server. That is not signed-in UI verification.
 
 ## Partially implemented
 
-- Lead, pipeline, underwriting, transaction, document, report, and configuration screens show seeded records and a limited set of actions
+- Lead, pipeline, underwriting, transaction, report, and configuration screens show seeded records and a limited set of actions. Document Center now has local file handling; signed-in verification is outstanding.
 - Pipeline, Overview, and deal details now read the published workflow for each deal. Other modules still do not consume every workspace configuration section.
 - Stage required fields, documents, tasks, and approval flags are stored and enforced on `changeStage` from the deal's published `workflowVersion` snapshot.
 - Automation Center reuses existing consoles; placeholder automations are marked Not Implemented
@@ -69,11 +73,12 @@ File persistence was verified on 22 December 2026: the store hash survived homep
 
 - Supabase persistence and Row Level Security for Real Estate OS
 - Production authorization beyond the existing Efficiency sign-in plus sandbox perspective checks
-- Lead Management create, search, assignment, qualification, and convert-to-deal actions
+- Lead-to-deal conversion
+- Live property-data providers, county adapters, and a production discovery scheduler
 - Production-grade multi-tenant account-to-person authorization. Local sandbox mapping now binds authenticated accounts to workspace people, but signed-in UI remains unverified and production RLS is still absent.
 - Live vendor connections for Five9, Podio, Smarter Contact, Google Drive, or n8n from Client Workspaces
 - Production SOP document storage beyond local untrusted text upload
 - Deadline modification after assignment
-- Document review and correction actions beyond upload
+- Production document storage, malware scanning, and live AI contract extraction. Local Mock Contract Intelligence V1 is implemented; signed-in UI remains unverified.
 - Workspace configuration revision or rejection with reviewer comments
 - Explicit task-block action. Seeded blocked tasks and deal blocked reasons can be displayed from existing records.

@@ -1,4 +1,5 @@
 import type {
+  BusinessRules,
   Lead,
   LeadContact,
   LeadPermission,
@@ -18,6 +19,34 @@ export function defaultScoringWeights() {
     estimatedValue: 20,
     estimatedEquity: 20,
     ownershipDuration: 15,
+  }
+}
+
+export function completeBusinessRules(rules: Partial<BusinessRules> | BusinessRules | undefined): BusinessRules {
+  const weights = rules?.scoringWeights ?? defaultScoringWeights()
+  return {
+    leadQualificationCriteria: Array.isArray(rules?.leadQualificationCriteria) ? rules!.leadQualificationCriteria : [],
+    requiredLeadFields: Array.isArray(rules?.requiredLeadFields) ? rules!.requiredLeadFields : [],
+    acceptedMarkets: Array.isArray(rules?.acceptedMarkets) ? rules!.acceptedMarkets : [],
+    propertyTypes: Array.isArray(rules?.propertyTypes) ? rules!.propertyTypes : [],
+    sellerMotivationCriteria: Array.isArray(rules?.sellerMotivationCriteria) ? rules!.sellerMotivationCriteria : [],
+    followUpRules: Array.isArray(rules?.followUpRules) ? rules!.followUpRules : [],
+    contactRestrictions: Array.isArray(rules?.contactRestrictions) ? rules!.contactRestrictions : [],
+    underwritingParameters: Array.isArray(rules?.underwritingParameters) ? rules!.underwritingParameters : [],
+    rejectionConditions: Array.isArray(rules?.rejectionConditions) ? rules!.rejectionConditions : [],
+    escalationConditions: Array.isArray(rules?.escalationConditions) ? rules!.escalationConditions : [],
+    minValue: rules?.minValue ?? null,
+    maxValue: rules?.maxValue ?? null,
+    minEquityPercent: rules?.minEquityPercent ?? null,
+    minOwnershipYears: rules?.minOwnershipYears ?? null,
+    exclusions: Array.isArray(rules?.exclusions) ? rules!.exclusions : [],
+    scoringWeights: {
+      geographic: Number(weights.geographic ?? 25),
+      propertyType: Number(weights.propertyType ?? 20),
+      estimatedValue: Number(weights.estimatedValue ?? 20),
+      estimatedEquity: Number(weights.estimatedEquity ?? 20),
+      ownershipDuration: Number(weights.ownershipDuration ?? 15),
+    },
   }
 }
 
@@ -42,20 +71,45 @@ export function defaultProspectingCriteria(): ProspectingCriteria {
   }
 }
 
+export function completeLeadSource(source: Partial<LeadSource> & Pick<LeadSource, "id" | "clientId" | "name" | "kind">): LeadSource {
+  const state = source.state ?? "Not Configured"
+  const local = ["csv", "xlsx", "existing_leads", "crm_export", "manual", "synthetic", "referral", "inbound_form"].includes(source.kind)
+  return {
+    id: source.id,
+    clientId: source.clientId,
+    name: source.name,
+    kind: source.kind,
+    state,
+    enabled: source.enabled ?? local,
+    notes: source.notes ?? "",
+    providerName: source.providerName || source.name,
+    authorizationStatus: source.authorizationStatus ?? (local || state === "Mock" ? "authorized_local" : "not_authorized"),
+    connectionStatus: source.connectionStatus ?? state,
+    lastSuccessfulImport: source.lastSuccessfulImport ?? null,
+    fieldMapping: source.fieldMapping ?? {},
+    dataProvenance: source.dataProvenance || (local ? "Local authorized intake. Original source values are preserved." : "No live provider connection is configured."),
+    usageRestrictions: source.usageRestrictions ?? (local
+      ? ["Local sandbox use only", "Do not treat unknown permission as outreach approval", "The app must never send email"]
+      : ["Live access is not authorized", "Do not scrape private contact information", "Do not simulate a successful live connection"]),
+    duplicatePolicy: "independent_until_reviewed",
+    errorHistory: Array.isArray(source.errorHistory) ? source.errorHistory : [],
+  }
+}
+
 export function platformLeadSources(clientId: string): LeadSource[] {
   return [
-    { id: `${clientId}-src-csv`, clientId, name: "Client-provided CSV", kind: "csv", state: "Mock", enabled: true, notes: "Local CSV intake. No external service is called." },
-    { id: `${clientId}-src-xlsx`, clientId, name: "Client-provided XLSX", kind: "xlsx", state: "Mock", enabled: true, notes: "Use Lead List Enrichment for workbook intake, then review in Lead Management." },
-    { id: `${clientId}-src-leads`, clientId, name: "Existing Lead Management records", kind: "existing_leads", state: "Mock", enabled: true, notes: "Reads the canonical workspace lead records." },
-    { id: `${clientId}-src-crm`, clientId, name: "Existing CRM exports", kind: "crm_export", state: "Mock", enabled: true, notes: "Accepts a local export file. Live CRM sync is not configured." },
-    { id: `${clientId}-src-manual`, clientId, name: "Manually entered opportunities", kind: "manual", state: "Mock", enabled: true, notes: "Authorized users can enter a candidate for review." },
-    { id: `${clientId}-src-synthetic`, clientId, name: "Synthetic property dataset", kind: "synthetic", state: "Mock", enabled: true, notes: "Fictional local fixture used for demo campaigns." },
-    { id: `${clientId}-src-provider`, clientId, name: "Authorized property data providers", kind: "property_provider", state: "Not Configured", enabled: false, notes: "Extension point only. Live access requires separate approval." },
-    { id: `${clientId}-src-county`, clientId, name: "County property records", kind: "county_records", state: "Unavailable", enabled: false, notes: "Unavailable until a permitted source is approved." },
-    { id: `${clientId}-src-ghl`, clientId, name: "GoHighLevel", kind: "ghl", state: "Not Configured", enabled: false, notes: "Mock adapter only. Live synchronization is not enabled." },
-    { id: `${clientId}-src-podio`, clientId, name: "Podio", kind: "podio", state: "Not Configured", enabled: false, notes: "Mock adapter only. Live synchronization is not enabled." },
-    { id: `${clientId}-src-referral`, clientId, name: "Referral intake", kind: "referral", state: "Not Configured", enabled: false, notes: "Extension point only." },
-    { id: `${clientId}-src-inbound`, clientId, name: "Inbound seller forms", kind: "inbound_form", state: "Not Configured", enabled: false, notes: "Extension point only." },
+    completeLeadSource({ id: `${clientId}-src-csv`, clientId, name: "Client-provided CSV", kind: "csv", state: "Mock", enabled: true, notes: "Local CSV intake. No external service is called." }),
+    completeLeadSource({ id: `${clientId}-src-xlsx`, clientId, name: "Client-provided XLSX", kind: "xlsx", state: "Mock", enabled: true, notes: "Local workbook intake. Formulas and macros are not executed." }),
+    completeLeadSource({ id: `${clientId}-src-leads`, clientId, name: "Existing Lead Management records", kind: "existing_leads", state: "Mock", enabled: true, notes: "Reads the canonical workspace lead records." }),
+    completeLeadSource({ id: `${clientId}-src-crm`, clientId, name: "Existing CRM exports", kind: "crm_export", state: "Mock", enabled: true, notes: "Accepts a local export file. Live CRM sync is not configured." }),
+    completeLeadSource({ id: `${clientId}-src-manual`, clientId, name: "Manually entered opportunities", kind: "manual", state: "Mock", enabled: true, notes: "Authorized users can enter a candidate for review." }),
+    completeLeadSource({ id: `${clientId}-src-synthetic`, clientId, name: "Synthetic property dataset", kind: "synthetic", state: "Mock", enabled: true, notes: "Fictional local fixture used for demo campaigns." }),
+    completeLeadSource({ id: `${clientId}-src-provider`, clientId, name: "Authorized property data providers", kind: "property_provider", state: "Not Configured", enabled: false, notes: "Mock adapter contract only. Live access requires separate approval.", authorizationStatus: "pending_approval" }),
+    completeLeadSource({ id: `${clientId}-src-county`, clientId, name: "County property records", kind: "county_records", state: "Unavailable", enabled: false, notes: "Unavailable until a permitted public source is approved.", authorizationStatus: "pending_approval" }),
+    completeLeadSource({ id: `${clientId}-src-ghl`, clientId, name: "GoHighLevel", kind: "ghl", state: "Not Configured", enabled: false, notes: "Mock adapter only. Live synchronization is not enabled." }),
+    completeLeadSource({ id: `${clientId}-src-podio`, clientId, name: "Podio", kind: "podio", state: "Not Configured", enabled: false, notes: "Mock adapter only. Live synchronization is not enabled." }),
+    completeLeadSource({ id: `${clientId}-src-referral`, clientId, name: "Referral intake", kind: "referral", state: "Mock", enabled: true, notes: "Local referral intake. No outreach is sent." }),
+    completeLeadSource({ id: `${clientId}-src-inbound`, clientId, name: "Inbound seller forms", kind: "inbound_form", state: "Mock", enabled: true, notes: "Local inbound seller intake. Missing permission is not approval." }),
   ]
 }
 
@@ -184,12 +238,32 @@ export function migrateLeadFoundation(state: OsState): OsState {
       properties.push(propertyFromLead(lead))
     }
   }
-  const leadSources = [...(state.leadSources ?? [])]
+  const leadSources = [...(state.leadSources ?? [])].map((source) => completeLeadSource(source))
   for (const client of state.clients ?? []) {
     for (const source of platformLeadSources(client.id)) {
-      if (!leadSources.some((row) => row.id === source.id)) leadSources.push(source)
+      const index = leadSources.findIndex((row) => row.id === source.id)
+      if (index < 0) leadSources.push(source)
+      else {
+        const current = leadSources[index]!
+        const upgradeLocalIntake = (current.kind === "referral" || current.kind === "inbound_form") && current.state === "Not Configured" && /Extension point only/.test(current.notes)
+        leadSources[index] = completeLeadSource({
+          ...source,
+          ...current,
+          ...(upgradeLocalIntake ? { state: source.state, enabled: source.enabled, notes: source.notes, connectionStatus: source.state } : {}),
+          state: current.state === "Connected" ? source.state : (upgradeLocalIntake ? source.state : current.state),
+          connectionStatus: current.state === "Connected" ? source.state : (upgradeLocalIntake ? source.state : (current.connectionStatus ?? current.state)),
+        })
+      }
     }
   }
+  const workspaceConfigs = (state.workspaceConfigs ?? []).map((config) => ({
+    ...config,
+    businessRules: completeBusinessRules(config.businessRules),
+  }))
+  const configVersions = (state.configVersions ?? []).map((row) => ({
+    ...row,
+    snapshot: row.snapshot ? { ...row.snapshot, businessRules: completeBusinessRules(row.snapshot.businessRules) } : row.snapshot,
+  }))
   const campaigns = [...(state.campaigns ?? [])]
   for (const client of state.clients ?? []) {
     const demo = demoCampaign(client.id, state.simulatedNow ?? "2026-12-20T15:00:00.000Z", client.assignedVaId)
@@ -202,8 +276,22 @@ export function migrateLeadFoundation(state: OsState): OsState {
     properties,
     leadSources,
     campaigns,
-    opportunities: Array.isArray(state.opportunities) ? state.opportunities : [],
-    discoveryRuns: Array.isArray(state.discoveryRuns) ? state.discoveryRuns : [],
+    opportunities: Array.isArray(state.opportunities) ? state.opportunities.map((row) => ({
+      ...row,
+      businessRuleVersion: row.businessRuleVersion ?? null,
+      businessRuleOrigin: row.businessRuleOrigin ?? "none",
+      qualificationExplanation: Array.isArray(row.qualificationExplanation) ? row.qualificationExplanation : [],
+    })) : [],
+    discoveryRuns: Array.isArray(state.discoveryRuns) ? state.discoveryRuns.map((row) => ({
+      ...row,
+      businessRuleVersion: row.businessRuleVersion ?? null,
+      scheduleId: row.scheduleId ?? null,
+    })) : [],
+    discoverySchedules: Array.isArray(state.discoverySchedules) ? state.discoverySchedules : [],
+    datasetImports: Array.isArray(state.datasetImports) ? state.datasetImports : [],
+    adapterUsage: Array.isArray(state.adapterUsage) ? state.adapterUsage : [],
+    workspaceConfigs,
+    configVersions,
   }
 }
 

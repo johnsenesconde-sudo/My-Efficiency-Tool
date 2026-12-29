@@ -1,3 +1,4 @@
+import { migrateDocuments } from "./document-center.ts"
 import { migrateLeadFoundation } from "./lead-model.ts"
 import { seedOsState } from "./seed.ts"
 import type { Client, Deal, OsState, Person, TeamRole } from "./types.ts"
@@ -47,6 +48,7 @@ export function migrateOsState(input: OsState): OsState {
     clients,
     people,
     deals,
+    documents: migrateDocuments(input.documents ?? seeded.documents),
     workspaceConfigs,
     configVersions: Array.isArray(input.configVersions) ? input.configVersions : [],
     configs: input.configs ?? seeded.configs,

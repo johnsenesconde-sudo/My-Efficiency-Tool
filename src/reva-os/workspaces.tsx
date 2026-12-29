@@ -651,6 +651,21 @@ function RulesSection({ clientId, rules, run }: { clientId: string; rules: Busin
           <textarea className={areaClass} value={lines(draft[key] as string[])} onChange={(event) => setDraft({ ...draft, [key]: parseLines(event.target.value) })} />
         </Field>
       ))}
+      <Field label="Minimum estimated value" optional>
+        <input className={fieldClass} value={draft.minValue ?? ""} onChange={(event) => setDraft({ ...draft, minValue: event.target.value ? Number(event.target.value) : null })} />
+      </Field>
+      <Field label="Maximum estimated value" optional>
+        <input className={fieldClass} value={draft.maxValue ?? ""} onChange={(event) => setDraft({ ...draft, maxValue: event.target.value ? Number(event.target.value) : null })} />
+      </Field>
+      <Field label="Minimum equity percent" optional>
+        <input className={fieldClass} value={draft.minEquityPercent ?? ""} onChange={(event) => setDraft({ ...draft, minEquityPercent: event.target.value ? Number(event.target.value) : null })} />
+      </Field>
+      <Field label="Minimum ownership years" optional>
+        <input className={fieldClass} value={draft.minOwnershipYears ?? ""} onChange={(event) => setDraft({ ...draft, minOwnershipYears: event.target.value ? Number(event.target.value) : null })} />
+      </Field>
+      <Field label="Exclusions" optional hint="One value per line.">
+        <textarea className={areaClass} value={lines(draft.exclusions ?? [])} onChange={(event) => setDraft({ ...draft, exclusions: parseLines(event.target.value) })} />
+      </Field>
       <Field label="Underwriting parameters" optional hint="One key=value pair per line.">
         <textarea className={areaClass} value={draft.underwritingParameters.map((row) => `${row.key}=${row.value}`).join("\n")} onChange={(event) => setDraft({
           ...draft,

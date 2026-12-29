@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 28 December 2026, Lead Generation Center V1 local implementation. Automated suite: 284 passed. Signed-in UAT remains pending.
+Last verified: 29 December 2026, sandbox store fail-closed load and test isolation. Automated suite: 335 passed. Signed-in UAT remains pending. Lead Generation V2 remains in the working tree. Document Center UAT remains open.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -9,7 +9,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - App URL: `http://127.0.0.1:1234/`
 - Folder serving port 1234: `C:\Users\Admin\Desktop\AI Project`
 - Git branch: `Sandbox`
-- Working tree: uncommitted local work on branch `Sandbox`, including Lead List Enrichment and this audit. Nothing in this pass was committed, pushed, or deployed.
+- Working tree: uncommitted local work on branch `Sandbox`, including Lead Generation V2 and Document Center V2. Nothing in this pass was committed, pushed, or deployed.
 
 ## Implemented
 
@@ -54,6 +54,9 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Password recovery security hardening: unauthenticated `POST /api/accounts/local-recovery-password` now denies password changes. Recovery simulation does not send email or change Auth passwords. Designated test-account resets stay in Super Admin Test Accounts. Recovery sessions cannot read private operational data. `npm test` passed 235 tests.
 - Owner-approved Super Admin: on 28 December 2026 the owner approved one additional live Auth user for `robert.mendoza@revaglobal.com`. Local account `super-admin-robert-mendoza` was created as Super Admin, linked by the provider-returned Auth user id, and required to change the temporary password on first sign-in. The existing Super Admin `owner-super-admin` was not changed. No invitation or recovery email was sent. The password was shown once and was not stored.
 - Lead Generation Center V1: Operations navigation includes Lead Generation Center. Canonical leads now carry contact and property IDs. Mock discovery scores a 31-record PurchRock synthetic dataset, keeps duplicate candidates independent, and transfers approved permitted records into Lead Management. Live data providers are not configured. Signed-in UI remains unverified.
+- Lead Generation V2 local foundation: published workspace business rules qualify discovery results, CSV/XLSX and CRM-export datasets can be previewed and imported, source records store authorization and provenance metadata, mock property adapters run with zero external calls, and local daily or weekly schedules can be saved. Live providers remain disabled. Signed-in UI remains unverified.
+- Document Center V2 local foundation: authorized users can upload fictional PDF, DOCX, and approved image files into private sandbox storage, preview supported types, download, search, version, comment, submit, and complete designated review. Existing document IDs were preserved. Request revision stays disabled until the designated reviewer types at least 8 characters, and the page explains that requirement. The workspace now uses a split view, independent document rows, and Preview, AI Analysis, Review, and History tabs. Malware scanning, production storage, and live AI extraction are not implemented. Signed-in UI remains unverified.
+- Contract Intelligence V1 local mock foundation: Document Center can analyze a stored document, extract PDF/DOCX/legacy text, flag OCR, show evidence-backed findings, and queue human review. Proposed follow-up tasks require Client or CSM approval. Live AI and n8n are not connected. Signed-in UI remains unverified.
 - Lead Management V2 foundation: create, edit, search, filter, sort, pagination, assignment, and a details drawer. Existing lead IDs were preserved.
 - Lead List Enrichment: Lead Management and AI Automation Center share `/api/lead-enrichment/` execution records. Mock mode runs locally. The UI includes CSV/XLSX upload, preview, Normalize Only, Business Enrichment, **Process Lead List**, execution status, results dashboard, review queue, CSV download, and execution history. Approved handoff appends Lead Management records without overwrite or outreach. Connected Test is wired to `reva-real-estate-leads/v2`. On 28 December 2026 that production webhook still returned HTTP 404 because it is not registered. `.env.local` now contains `N8N_LEAD_ENRICHMENT_KEY`. The key value is not stored in docs. Original V2 export was preserved. The remote workflow was not modified.
 
@@ -75,7 +78,7 @@ Failed or missing core requirements:
 - Signed-in Pipeline, Overview, and deal-detail workflow UI was not verified.
 - Signed-in notification timing UI was not verified.
 - Account-mode `GET /api/reva-os/state` is projected to authorized workspaces in current source. Signed-in verification of that projection remains outstanding. The 22 December UAT note that the endpoint always returned the full file is stale.
-- Lead Management does not consume published business rules.
+- Lead Management still does not independently qualify existing leads against published business rules. Lead Generation V2 discovery now consumes those rules.
 
 Later the same day, a Client Workspaces re-audit repaired CW-UAT-17, CW-UAT-27, and CW-UAT-29 in the sandbox. Overall UAT remains FAIL because signed-in UI is blocked and production isolation is not implemented.
 
@@ -291,13 +294,13 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 
 - Genuine Five9 integration is disabled. No transcript worker is implemented.
 - n8n cannot reach `http://localhost:1234`. No public tunnel or deployment was created.
-- Documentation upload, preview, and download are not connected.
+- Command Center documentation upload, preview, and download are not connected. Real Estate OS Document Center now has local sandbox file upload, preview, and download.
 - Workflow-version upload in the project page is not connected.
 - Command Center persistence is not in Supabase.
 - Eight of the ten projects have no imported workflow export.
 - Client Workspaces SOP upload accepts local `.txt` and `.md` text only. It is not a production document store.
 - Client Workspaces integrations are mock labels only.
-- Lead Management does not consume published workspace business rules.
+- Lead Management still does not independently qualify existing leads against published workspace business rules. Lead Generation V2 discovery does consume those rules.
 - In demonstration mode, `GET /api/reva-os/state` still returns sandbox workspace records to the local operator. Account mode filters that response to authorized workspaces. Production isolation and applied RLS are not implemented.
 
 ## Verified on 28 December 2026, full system functional audit
@@ -353,7 +356,62 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 - Signed-in UI remains unverified. The agent browser showed Sign in.
 - Phase 1 implementation is waiting for owner approval.
 
+## Verified on 29 December 2026, Document Center revision comment
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Live document `D-6kdt66` remained `In Review`, uploaded by Jordan Hale, designated reviewer `pr-client`. The store was not reset.
+- `npm test` passed 312 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- The agent browser showed Sign in. Signed-in Document Center review UI was not verified. No credentials were invented.
+- No SQL, deploy, commit, or push was performed.
+
+## Verified on 29 December 2026, Document Center V2
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- `npm test` passed 311 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated `/api/reva-os/documents/upload`, `/api/reva-os/documents/file`, `/api/reva-os/state`, and `/api/reva-os/action` returned 401.
+- The agent browser showed Sign in. Signed-in Document Center UI was not verified. No credentials were invented.
+- Original documents `D-1`, `D-2`, and `D-NL-1` remained. Original leads `L-PR-001` through `L-PR-006` and `L-NL-001` remained.
+- `.data/reva-os.json` SHA-256 after this pass: `3C7E7F754998BAE496355FFFCE94FA985E5CDC3FC39A3557F7FC89806BD7B951`. Existing documents now include additive V2 fields. This pass did not reset the store.
+- `.data/reva-accounts.json` SHA-256 after this pass: `3D95D454A2B9001BBD80E1537605E425D74C02C2954603DD3B682F387C6DD0CA`. The existing recovery test added `recovery.denied` audit events. Super Admin records remained. This pass did not change credentials.
+- No malware scanner, production storage, live AI extraction, outreach, SQL, deploy, commit, or push was performed.
+
+## Verified on 29 December 2026, Lead Generation V2
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- `npm test` passed 296 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated `/api/reva-os/state`, `/api/reva-os/action`, and `/api/reva-os/dataset-preview` returned 401.
+- The agent browser showed Sign in. Signed-in Lead Generation V2 UI was not verified. No credentials were invented.
+- Original leads `L-PR-001` through `L-PR-006` and `L-NL-001` remained. Super Admin bootstrap remained complete. No source was marked Connected.
+- `.data/reva-os.json` SHA-256 after this pass: `05EA7D4524580A409042120D0561AA2D2026D87524BC6D019545CE32661B8146`. The file gained additive V2 source and rule fields during local migrate-on-load. This pass did not reset the store.
+- `.data/reva-accounts.json` SHA-256 after this pass: `94FDEFD955BECC0B48BBF5E3E3B2279D3D02BD58C6678C514A27ED5CBE6E2834`. A later unauthenticated recovery password change was denied at `2026-12-29T19:30:00.380Z`. Super Admin records remained. This pass did not change credentials.
+- No live provider, paid API, outreach, SQL, deploy, commit, or push was performed.
+
+## Verified on 29 December 2026, Contract Intelligence V1
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Unauthenticated `POST /api/reva-os/documents/analyze` returned 401.
+- After Mock V1 implementation, `npm test` first passed 325 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` was later found rewritten at 3:03:34 PM to seed records. `D-6kdt66`, Cedar Demo, and earlier live UAT tasks were absent. Stored PDF bytes remained under `.data/reva-documents/`. No backup was found. This pass did not restore the store.
+- After that rewrite, `npm test` reported 322 passed and 3 failed because live-store checks no longer find `D-6kdt66`, Cedar Demo, or PurchRock published version 1.
+- The agent browser showed Sign in. Signed-in Contract Intelligence UI was not verified. No credentials were invented.
+- No live AI, n8n activation, SQL, deploy, commit, or push was performed.
+
+## Verified on 29 December 2026, sandbox store fail-closed load
+
+- `.data/reva-os.json` was found rewritten at 3:03:34 PM to seed records. `D-6kdt66`, Cedar Demo, and PurchRock published version 1 were absent. Stored PDF bytes remained under `.data/reva-documents/`. No backup was found. This pass did not restore, reset, rewrite, or delete the live store or those leftover PDFs.
+- `loadOsState()` now fails closed when an existing store cannot be read, parsed, migrated, or recognized as sandbox data. The API returns `The Real Estate OS store could not be loaded. The existing file was left unchanged.` Seeding still happens only when the file is genuinely missing on first local bootstrap.
+- `tests/reva-os-store.test.ts` confirmed that a corrupt, unreadable, or invalid isolated store is not overwritten with seed data.
+- `npm test` no longer calls `http://127.0.0.1:1234` and no longer reads or writes the live `.data` stores. Recovery denial checks used an isolated temporary accounts file. Live-store assertions were moved to isolated fixtures.
+- `npm test` passed 335 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- `.data/reva-os.json` SHA-256 before and after this pass: `072BBFA3A5CCCA20D080E8E5874E63FB7475DDF02AF4CEC4A425364329FA0F2F`.
+- `.data/reva-accounts.json` SHA-256 before and after this pass: `1711E6CB7788B9F45BAD98650A94D11FC400E5007A0357D212F5EB1BF5035F18`. `recovery.denied` remained 39. Super Admin records remained. Credentials were not changed.
+- The three leftover PDF files under `.data/reva-documents/purchrock/` remained.
+- Document Center UAT remains open. Signed-in Document Center UI was not verified. The agent browser was not used for a signed-in walkthrough in this pass.
+- No SQL, deploy, commit, or push was performed.
+
 ## Outstanding blockers
+
+- `.data/reva-os.json` currently contains seed sandbox records only. Document Center UAT record `D-6kdt66` is missing from the JSON store. Owner approval is required before any restore. Do not rewrite the live store to recreate that history.
 
 - Dead Lead n8n Header Auth does not currently accept the server-side secret. The n8n credential value must match `N8N_REACTIVATION_KEY` in `.env.local`. Do not print that value.
 - Dead Lead V1.2 OpenRouter node does not set a model and has no credential in the export.

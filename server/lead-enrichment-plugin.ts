@@ -36,7 +36,7 @@ import {
   type LeadEnrichmentRun,
 } from "./lead-enrichment-store.ts"
 import { migrateOsState } from "../src/reva-os/migrate.ts"
-import { loadOsState, saveOsState } from "./reva-os-store.ts"
+import { loadOsState, OsStoreLoadError, saveOsState } from "./reva-os-store.ts"
 import { readXlsxSheets } from "./xlsx-read.ts"
 
 type EnvMap = Record<string, string>
@@ -411,8 +411,8 @@ export function leadEnrichmentPlugin(env: EnvMap): Plugin {
       server.middlewares.use((req, res, next) => {
         void handle(req, res, env).then((handled) => {
           if (!handled) next()
-        }).catch(() => {
-          json(res, 500, { ok: false, error: "The lead enrichment request failed." })
+        }).catch((error) => {
+          json(res, 500, { ok: false, error: error instanceof OsStoreLoadError ? error.message : "The lead enrichment request failed." })
         })
       })
     },

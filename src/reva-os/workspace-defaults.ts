@@ -155,6 +155,12 @@ function purchrockRules(): BusinessRules {
     underwritingParameters: [{ key: "maxRepairReserve", value: "Synthetic 8% of asking price" }],
     rejectionConditions: ["Outside accepted markets", "Permission denied"],
     escalationConditions: ["No seller contact after 48 hours"],
+    minValue: 150000,
+    maxValue: 300000,
+    minEquityPercent: 30,
+    minOwnershipYears: 5,
+    exclusions: [],
+    scoringWeights: { geographic: 25, propertyType: 20, estimatedValue: 20, estimatedEquity: 20, ownershipDuration: 15 },
   }
 }
 
@@ -170,6 +176,12 @@ function northlineRules(): BusinessRules {
     underwritingParameters: [{ key: "minSpread", value: "Synthetic review only. No ROI is calculated." }],
     rejectionConditions: ["Outside Columbus"],
     escalationConditions: ["Offer review waiting more than one business day"],
+    minValue: 100000,
+    maxValue: 250000,
+    minEquityPercent: 25,
+    minOwnershipYears: 3,
+    exclusions: [],
+    scoringWeights: { geographic: 30, propertyType: 20, estimatedValue: 20, estimatedEquity: 15, ownershipDuration: 15 },
   }
 }
 
@@ -185,6 +197,12 @@ function emptyRules(): BusinessRules {
     underwritingParameters: [],
     rejectionConditions: [],
     escalationConditions: [],
+    minValue: null,
+    maxValue: null,
+    minEquityPercent: null,
+    minOwnershipYears: null,
+    exclusions: [],
+    scoringWeights: { geographic: 25, propertyType: 20, estimatedValue: 20, estimatedEquity: 20, ownershipDuration: 15 },
   }
 }
 

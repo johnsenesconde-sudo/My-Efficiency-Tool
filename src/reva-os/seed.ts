@@ -1,3 +1,4 @@
+import { migrateDocuments } from "./document-center.ts"
 import { migrateLeadFoundation } from "./lead-model.ts"
 import type { AutomationCard, Client, ClientConfig, OsState, Person } from "./types.ts"
 import { FOLDERS, NORTHLINE_STAGES, PURCHROCK_STAGES, workspaceConfigFor } from "./workspace-defaults.ts"
@@ -180,6 +181,10 @@ export function seedOsState(): OsState {
     campaigns: [],
     opportunities: [],
     discoveryRuns: [],
+    discoverySchedules: [],
+    datasetImports: [],
+    adapterUsage: [],
   }
-  return migrateLeadFoundation(state as unknown as OsState)
+  const migrated = migrateLeadFoundation(state as unknown as OsState)
+  return { ...migrated, documents: migrateDocuments(migrated.documents) }
 }

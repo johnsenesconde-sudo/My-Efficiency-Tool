@@ -1,0 +1,4 @@
+FICTIONAL / SANDBOX ONLY
+This .txt file is for Document Center rejection testing.
+Deal-document upload should reject unsupported .txt files.
+Do not use this as a real SOP or client note.

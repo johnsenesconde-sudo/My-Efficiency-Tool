@@ -1,8 +1,11 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import test from "node:test"
 import { resolveAccess } from "../src/accounts/authorize.ts"
-import { recordOwnPasswordChange, recordRecoveryCompleted, recordRecoveryRequested } from "../src/accounts/engine.ts"
+import { recordOwnPasswordChange, recordRecoveryCompleted, recordRecoveryDenied, recordRecoveryRequested } from "../src/accounts/engine.ts"
 import { passwordPolicyError } from "../src/accounts/passwords.ts"
 import {
   authenticationMethodsFromAmr,
@@ -216,21 +219,46 @@ test("recovery sessions cannot be treated as password sign-in", () => {
 test("direct unauthenticated requests to the local reset endpoint are denied", async () => {
   const plugin = readFileSync(new URL("../server/account-plugin.ts", import.meta.url), "utf8")
   assert.match(plugin, /rejectLocalRecoveryPasswordRequest/)
-  let response: Response | null = null
+  const root = mkdtempSync(path.join(tmpdir(), "reva-recovery-"))
+  const isolatedAccounts = path.join(root, "reva-accounts.json")
+  const directory = seedAccountDirectory()
+  directory.bootstrapComplete = true
+  writeFileSync(isolatedAccounts, JSON.stringify(directory, null, 2))
+  const server = createServer((req, res) => {
+    if (req.url !== "/api/accounts/local-recovery-password" || req.method !== "POST") {
+      res.statusCode = 404
+      res.end()
+      return
+    }
+    const denied = rejectLocalRecoveryPasswordRequest()
+    const current = JSON.parse(readFileSync(isolatedAccounts, "utf8")) as typeof directory
+    recordRecoveryDenied(current, "Unauthenticated local recovery password change was denied. No email address, password, or token was stored. No Auth user was changed.")
+    writeFileSync(isolatedAccounts, JSON.stringify(current, null, 2))
+    res.statusCode = denied.status
+    res.setHeader("Content-Type", "application/json; charset=utf-8")
+    res.end(JSON.stringify({ ok: false, error: denied.error }))
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address()
+  assert.ok(address && typeof address === "object")
   try {
-    response = await fetch("http://127.0.0.1:1234/api/accounts/local-recovery-password", {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/accounts/local-recovery-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: "nobody@example.test", password: "ValidPass1!ab" }),
     })
-  } catch {
-    return
+    const body = await response.json() as { ok?: boolean; error?: string }
+    assert.equal(response.status, 401)
+    assert.equal(body.ok, false)
+    assert.equal(body.error, LOCAL_RECOVERY_PASSWORD_DENIED)
+    assert.doesNotMatch(JSON.stringify(body), /ValidPass1!ab/)
+    const saved = JSON.parse(readFileSync(isolatedAccounts, "utf8")) as typeof directory
+    assert.equal(saved.audit.some((row) => row.action === "recovery.denied"), true)
+    assert.equal(path.resolve(isolatedAccounts).includes(`${path.sep}.data${path.sep}`), false)
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+    rmSync(root, { recursive: true, force: true })
   }
-  const body = await response.json() as { ok?: boolean; error?: string }
-  assert.equal(response.status, 401)
-  assert.equal(body.ok, false)
-  assert.equal(body.error, LOCAL_RECOVERY_PASSWORD_DENIED)
-  assert.doesNotMatch(JSON.stringify(body), /ValidPass1!ab/)
 })
 
 test("recovery session handling keeps the private workspace closed", () => {

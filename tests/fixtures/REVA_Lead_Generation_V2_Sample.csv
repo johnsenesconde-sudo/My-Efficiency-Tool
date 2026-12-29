@@ -1,0 +1,6 @@
+sourceRecordId,ownerName,phone,address,city,state,zip,county,propertyType,estimatedValue,estimatedEquityPercent,ownershipYears,listingStatus,permission
+IMP-001,Imported Owner One,5550200001,201 Import Oak Street,Philadelphia,PA,19103,Philadelphia,Single Family,220000,45,12,Off Market,approved
+IMP-002,Imported Owner Two,5550200002,202 Import Pine Street,Philadelphia,PA,19104,Philadelphia,Single Family,,40,9,Off Market,approved
+IMP-003,Imported Owner Three,5550200003,201 Import Oak Street,Philadelphia,PA,19103,Philadelphia,Single Family,218000,41,8,Off Market,unknown
+IMP-004,Imported Restricted Owner,5550200004,204 Import Restricted Road,Philadelphia,PA,19124,Philadelphia,Single Family,199000,42,13,Off Market,denied
+IMP-005,Imported Columbus Owner,5550200005,5 Isolation Way,Columbus,OH,43004,Franklin,Single Family,150000,40,10,Off Market,approved

@@ -6,17 +6,22 @@ Copy everything below this line into a new ChatGPT session. It contains no secre
 
 You are continuing work on the Efficiency Tool / REVA Real Estate OS project. Read this entire handoff before proposing changes. Do not invent APIs, tables, credentials, webhook results, or test outcomes. If a fact is marked unverified, keep it unverified. If a document conflicts with current source code or a verified test, the source code and verified test win.
 
-This pack was updated on 28 December 2026 after Lead Generation Center V1. Previous packs are stale where they said the suite was 275, 268, 260, 249, 248 or 246 tests, where they said Lead Management had no create or search controls, where they said enrichment handoff skipped an existing address, where they said tasks and notifications still used only sandbox role personas, where they said the Real Estate OS hash was `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A` or `CCFF6B5C2BB3F26864238696CB3E81BE4A77306A22508B9488FC171DFE7FBB6D`, where they said notifications were 37 or 45, where they said Lead Enrichment Mock treated Contact Permission Unknown as ambiguous DNC, where they said re-submitting a lead list had no confirmation control, where they said Lead Enrichment was not registered, where they said the suite was 244 tests, where they said approved handoff only prepared flags, where they said `N8N_LEAD_ENRICHMENT_KEY` was missing, where they said HEAD was `f29efa6`, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
+This pack was updated on 29 December 2026 after the sandbox store fail-closed load and test-isolation pass. Previous packs are stale where they said the suite was 327 passed and 3 failed, where they said `npm test` called the live server on port 1234, where they said `loadOsState()` wrote seed data over a corrupt live store, where they said the suite was 322 passed, where they said Document Center used a narrow details drawer with nine tabs, where they said the suite was 311 or 312 tests, where they said live AI extraction was only an empty Document Center extension point, or where they said `D-6kdt66` was still present in `.data/reva-os.json`. Earlier stale notes below still apply. Previous packs are stale where they said the suite was 296, 284, 275, 268, 260, 249, 248 or 246 tests, where they said Document Center used only a textarea upload, where they said Lead Generation used only synthetic discovery, where they said workspace business rules were unused by qualification, where they said HEAD was `c5fca5c` or `f29efa6`, where they said the Real Estate OS hash was `C40EAB8E226D74D1E1D700287C3998E0471BF9AF059AF7E351D1EBF4D1643711`, where they said Lead Management had no create or search controls, where they said enrichment handoff skipped an existing address, where they said tasks and notifications still used only sandbox role personas, where they said the Real Estate OS hash was `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A` or `CCFF6B5C2BB3F26864238696CB3E81BE4A77306A22508B9488FC171DFE7FBB6D`, where they said notifications were 37 or 45, where they said Lead Enrichment Mock treated Contact Permission Unknown as ambiguous DNC, where they said re-submitting a lead list had no confirmation control, where they said Lead Enrichment was not registered, where they said the suite was 244 tests, where they said approved handoff only prepared flags, where they said `N8N_LEAD_ENRICHMENT_KEY` was missing, where they said the live directory had 10 accounts and 4 linked Auth users, where they said only one Super Admin existed, where they said the suite was 232 tests or fewer, where they said local recovery could change a designated test-account password from a typed email, where they said `POST /api/accounts/local-recovery-password` was an authorized local reset, where they said recovery was only a stub, where they said signed-in test logins were unconfirmed by the owner, where they said clients could open AI Automation Center, or where they said `GET /api/reva-os/state` always returns the full local file after any sign-in.
 
 Current facts:
 
-- Automated suite: 284 tests after Lead Generation Center V1
-- Live tracker: `docs/PRODUCT_DEVELOPMENT_ROADMAP.md`. Phase 0 is MANUAL UAT PENDING. Lead Generation Center V1 and the Lead Management foundation are AUTOMATED TESTED / MANUAL UAT PENDING.
+- Automated suite after the fail-closed store and test-isolation pass: 335 passed. Lead Generation V2 remains in the working tree.
+- `loadOsState()` fails closed if an existing `.data/reva-os.json` cannot be read, parsed, migrated, or recognized as sandbox data. It does not write seed data over that file. Seeding is allowed only when the file is missing on first local bootstrap. The API error is `The Real Estate OS store could not be loaded. The existing file was left unchanged.`
+- `npm test` does not call `http://127.0.0.1:1234` and does not mutate the live `.data` stores. Recovery denial checks use an isolated temporary accounts file.
+- Document Center V2 local file handling is implemented. The page now uses a compact split view, independent document rows, and Preview, AI Analysis, Review, and History tabs. Architecture: `docs/DOCUMENT_CENTER_ARCHITECTURE.md`. Manual UAT: `docs/DOCUMENT_CENTER_UAT.md`. Malware scanning and production storage are not implemented.
+- Contract Intelligence V1 local mock analysis is implemented. Manual UAT: `docs/CONTRACT_INTELLIGENCE_UAT.md`. Live AI and n8n are not connected. No contract-intelligence webhook URL exists.
+- Live tracker: `docs/PRODUCT_DEVELOPMENT_ROADMAP.md`. Phase 0 is MANUAL UAT PENDING. Lead Generation Center V1, Lead Generation V2 local foundation, and the Lead Management foundation are AUTOMATED TESTED / MANUAL UAT PENDING.
+- Lead Generation V2 consumes applicable published workspace business rules, imports authorized CSV/XLSX datasets, and keeps live providers disabled. Provider comparison: `docs/PROPERTY_DATA_PROVIDERS.md`.
 - Lead Management now supports create, search, filter, assignment, and a details drawer. Convert-to-deal is still unimplemented. Live leads remain `L-PR-001` through `L-PR-006` and `L-NL-001`.
 - Enrichment handoff now keeps a new lead when the address already exists and flags a shared-address review. Records are not merged.
 - Architecture: `docs/LEAD_GENERATION_ARCHITECTURE.md`. Manual UAT: `docs/LEAD_GENERATION_UAT.md`.
 - `npm run lint` completed with existing warnings
-- `npm run build` succeeded after the Tasks and Collaboration UI redesign
+- `npm run build` succeeded after Document Center V2
 - Tasks and Collaboration now shows one compact row per workspace task ID. Review details, comments, and history live in a details drawer. The old duplicated Task Review list and expanded task cards were removed from that page.
 - Full audit report: `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`. Overall signed-in product validation remains incomplete. The audit itself did not sign in.
 - Lead List Enrichment Mock mode is local. On 28 December 2026 at about 1:11 PM ET, production GET and POST to `/webhook/reva-real-estate-leads/v2` still returned HTTP 404 because n8n reported the webhook is not registered. `.env.local` contains `N8N_LEAD_ENRICHMENT_KEY` and `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE=production`. The key value is not in this pack. The owner still needs to paste that same key into the n8n Header Auth credential and activate the tested workflow. The remote workflow was not modified or activated by the agent.
@@ -35,12 +40,12 @@ Current facts:
 - Audit records show a later local recovery password update for CSM Test Account `sim-csm` at `2026-12-23T22:38:54.166Z`. The previous CSM password should be treated as stale. The new password is not stored and must not be invented
 - VA and Client test-account passwords were not changed by that local recovery event
 - Signed-in role menus were not independently verified in the agent browser
-- Real Estate OS hash at this handoff: `C40EAB8E226D74D1E1D700287C3998E0471BF9AF059AF7E351D1EBF4D1643711`. This pass did not write the store. The hash changed after the earlier mapping handoff because signed-in UAT continued.
-- Account store hash at this handoff: `F195DC93D0BB8264D8EC1CC1075DB10907321AE621B4460DB795829E2D3BF834`. This pass did not write the account store. Super Admin records `owner-super-admin` and `super-admin-robert-mendoza` remain present. Passwords and Auth ids were not changed by this pass.
-- Live `T-nhnra6` “UAT — Account Collaboration.” was later observed as Revision Required, created by `pr-client`, assigned to `pr-va-acq`, waiting on VA. That later status change was not made by this redesign pass.
+- Real Estate OS hash at this handoff: `072BBFA3A5CCCA20D080E8E5874E63FB7475DDF02AF4CEC4A425364329FA0F2F`. The file was found rewritten at 3:03:34 PM to seed records. Documents are `D-1`, `D-2`, and `D-NL-1`. `D-6kdt66` is missing from the JSON store. Cedar Demo is absent. PurchRock is Draft with `publishedVersion` null. Original leads `L-PR-001` through `L-PR-006` and `L-NL-001` remain. Stored PDF bytes remain under `.data/reva-documents/`. No backup was found. This pass did not restore, reset, rewrite, or delete the store or those leftover PDFs.
+- Account store hash at this handoff: `1711E6CB7788B9F45BAD98650A94D11FC400E5007A0357D212F5EB1BF5035F18`. Super Admin records remain present. Passwords and Auth ids were not changed by this pass. `npm test` did not append `recovery.denied`.
+- Live `T-nhnra6` “UAT — Account Collaboration.” was earlier observed as Revision Required. After the 3:03:34 PM store rewrite, that task id is no longer in `.data/reva-os.json`. This pass did not recreate it.
 - CSM revision of that Client-designated task is denied. The CSM can revise a CSM-created submitted task. Shared review UI now shows the submission and names the designated reviewer.
 - Account-mode collaboration now maps authenticated accounts to workspace people. `sim-client-pr` → `pr-client`, `sim-va-pr` → `pr-va-acq`, `sim-csm` → `pr-csm` and `nl-csm`. `sim-multi` on PurchRock is ambiguous and was not guessed. `sim-team-pr` is unmapped because no `client_user` person exists.
-- The OS hash changed after the audit hash `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A`. Current snapshot still has the original 7 leads. Notifications are now 49. The agent did not reset the store. The exact signed-in actions that changed the hash were not independently observed.
+- The OS hash changed after the audit hash `5CDFE4F6EAAE76CAD0DE2749E15637D6454E55063F21779CB00F59C606E87F5A`. Current snapshot still has the original 7 leads. Notifications are now 3 because the live file currently contains seed records. The agent did not reset the store in this pass.
 - Client Workspaces UAT remains **FAIL**
 - Nothing in this work was committed, pushed, or deployed
 
@@ -77,12 +82,12 @@ What it is not:
 - App URL: `http://127.0.0.1:1234/`
 - Vite: host `127.0.0.1`, port `1234`, `strictPort: true`
 - Git branch: `Sandbox`
-- HEAD commit: `c5fca5c` Save Lead List Enrichment local integration and workflow exports on Sandbox.
+- HEAD commit: `2563c6f` on `Sandbox`. The working tree is dirty with uncommitted Lead Generation V2 and Document Center V2 work.
 - Working tree is dirty and uncommitted. Do not commit, push, merge, or deploy unless the user explicitly asks.
 
 Verified on 28 December 2026, this handoff pass:
 
-- Port 1234 owner: PID 12324, Vite from `C:\Users\Admin\Desktop\AI Project\node_modules\vite\bin\vite.js --host 127.0.0.1 --port 1234 --strictPort`
+- Port 1234 owner during this layout pass: PID 21784, Vite from `C:\Users\Admin\Desktop\AI Project\node_modules\vite\bin\vite.js --host 127.0.0.1 --port 1234 --strictPort`
 - Homepage returned HTTP 200
 - Agent browser last showed Sign in. No credentials were invented.
 
@@ -359,7 +364,7 @@ Confirmed remaining gaps:
 - Lead Management does not consume published business rules
 - Lead Management has no create, search, assign, qualify, or convert-to-deal controls
 - Underwriting shows asking price only; no ROI calculation
-- Document Center uploads synthetic textarea text, not a real file
+- Document Center V2 now accepts local fictional PDF, DOCX, and image uploads. Signed-in Document Center UI remains unverified. Production storage is not implemented.
 - Deal creation / Universal Deal ID generator is not implemented
 - Engine mapping now binds authenticated accounts to workspace people. Signed-in confirmation of that mapping is still outstanding
 - Lead Enrichment production webhook is not registered
@@ -422,16 +427,18 @@ Local store: `.data/reva-os.json`
 
 This handoff read the file and did not write it.
 
-- Hash: `EDDAAAE6B4A8D9A04148578A22879CE0D5FDB99771212AE91B5FB615C379485F`
+- Hash: `072BBFA3A5CCCA20D080E8E5874E63FB7475DDF02AF4CEC4A425364329FA0F2F`
 - `selectedClientId`: `purchrock`
-- Store perspective field: `csm`
-- `simulatedNow`: `2026-12-22T00:00:00.000Z`
-- Clients: PurchRock Demo, Northline Demo, Cedar Demo
-- Tasks: 8
+- Store perspective field: `client`
+- `simulatedNow`: `2026-12-21T14:00:00.000Z`
+- Clients: PurchRock Demo, Northline Demo
+- Tasks: 4
 - Leads: 7 (`L-PR-001` through `L-PR-006`, `L-NL-001`)
 - Deals: 7
-- Notifications: 49
+- Notifications: 3
 - Automations: 13, including `lead-list-enrichment`
+- Documents: `D-1`, `D-2`, `D-NL-1`
+- Cedar Demo, `D-6kdt66`, and earlier live UAT tasks are absent after the 3:03:34 PM rewrite. This pass did not restore the store.
 
 Implemented locally and engine-tested, signed-in UI still unverified in the agent browser:
 
@@ -521,26 +528,28 @@ Current suite files:
 - `tests/reva-os-readiness.test.ts`
 - `tests/reva-os-uat.test.ts`
 - `tests/lead-enrichment.test.ts`
+- `tests/lead-generation.test.ts`
+- `tests/lead-generation-v2.test.ts`
+- `tests/document-center-v2.test.ts`
+- `tests/contract-intelligence-v1.test.ts`
+- `tests/reva-os-store.test.ts`
 
 Account and recovery tests are fixture/mocked tests. They are not signed-in proof that the three test logins work, and they are not proof of real recovery-email delivery. Passing automated tests is not proof that the signed-in UI works.
 
 ## 11. Current dirty tree
 
-Current uncommitted changes on top of `c5fca5c`:
+Current uncommitted changes on top of `2563c6f`. Confirm with `git status` before committing. Do not commit unless asked.
 
-Modified:
+Lead Generation V2 added or changed at least:
 
-- `docs/ARCHITECTURE.md`, `docs/AUTOMATION_REGISTRY.md`, `docs/CHANGELOG.md`, `docs/CHATGPT_HANDOFF.md`, `docs/CLIENT_WORKSPACES_UAT.md`, `docs/IMPLEMENTATION_PROGRESS.md`, `docs/PROJECT_STATUS.md`, `docs/REAL_ESTATE_OS_ARCHITECTURE.md`, `docs/TESTING.md`
-- `server/lead-enrichment-plugin.ts`
-- `src/accounts/navigation.ts`
-- `src/reva-os/lead-enrichment-core.ts`, `src/reva-os/lead-enrichment.tsx`, `src/reva-os/migrate.ts`, `src/reva-os/reva-os.tsx`, `src/reva-os/seed.ts`
-- `tests/lead-enrichment.test.ts`, `tests/navigation.test.ts`
+- `src/reva-os/lead-generation-v2.ts`, `src/reva-os/property-data-adapter.ts`
+- `src/reva-os/lead-generation.tsx`, `src/reva-os/lead-generation-core.ts`, `src/reva-os/lead-actions.ts`, `src/reva-os/lead-model.ts`
+- `src/reva-os/types.ts`, `src/reva-os/engine.ts`, `src/reva-os/seed.ts`, `src/reva-os/workspace-config.ts`, `src/reva-os/workspace-defaults.ts`, `src/reva-os/workspaces.tsx`, `src/reva-os/reva-os.tsx`
+- `src/accounts/authorize.ts`, `server/reva-os-plugin.ts`, `package.json`
+- `tests/lead-generation-v2.test.ts`, `tests/fixtures/REVA_Lead_Generation_V2_Sample.csv`
+- docs listed in this handoff, plus `docs/LEAD_GENERATION_ARCHITECTURE.md`, `docs/LEAD_GENERATION_UAT.md`, and `docs/PROPERTY_DATA_PROVIDERS.md`
 
-Untracked:
-
-- `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`
-- `tests/fixtures/`
-- `supabase/.temp/`
+`supabase/.temp/` remains untracked. `.data/` and `.env.local` are gitignored.
 
 `.data/` and `.env.local` are gitignored.
 
@@ -558,8 +567,22 @@ The owner confirmed the three designated test accounts can sign in. Forgot Passw
 8. After approval, configure hosted Supabase recovery redirects for the local Efficiency URL. Do not use `example.test` addresses for real mail. Do not send recovery mail until an owner-approved mailbox is named.
 9. After that mailbox test, confirm the recovered account still has the same role and workspaces, and that Super Admin was not changed.
 10. Complete the signed-in account-identity checklist in `docs/FULL_SYSTEM_FUNCTIONAL_AUDIT.md`. Engine mapping is in place. Do not mark signed-in UAT passed without evidence.
-11. Review `docs/PRODUCT_DEVELOPMENT_ROADMAP.md` and approve or revise the Phase 1 Lead Management V2 plan. Do not implement Phase 1 until that approval.
-12. Complete Phase 0 signed-in UAT. Do not close findings without evidence.
+11. Complete signed-in Lead Generation V1 and V2 UAT in `docs/LEAD_GENERATION_UAT.md`. Do not mark ACCEPTED without that evidence.
+12. Do not enable any live property provider until the owner approves the access list in section 12a.
+13. Complete Phase 0 signed-in UAT. Do not close findings without evidence.
+14. Re-run Document Center UAT with the fictional files in `tests/fixtures/document-center-uat`. Follow `docs/FICTIONAL_UAT_FILES.md`. Sign in as VA Test Account, open Real Estate OS → Document Center, stay in PurchRock, and upload `FICTIONAL_SANDBOX_ONLY_Purchase_Contract_Willow_Creek.pdf` to deal `PR-2026-005`. Do not restore `.data/reva-os.json`. Do not mark UAT passed until the signed-in checklist is actually completed.
+
+## 12a. External access required before any live property provider
+
+Do not enable these until the owner approves each item. No credentials are stored in this pack.
+
+- ATTOM: developer account, private API key, approved paid or trial plan, and confirmation that `apikey` header use is allowed for this product
+- Regrid: account token, approved plan, usage-cap confirmation, and caching-policy acceptance
+- Estated/ATTOM migration path: confirm whether existing Estated tokens or the replacement ATTOM portal will be used after the documented Q1 2027 portal change
+- Philadelphia DOR / OPA or another named county source: written permission or confirmed public-license terms, a chosen download or API method, and a field-mapping review
+- Server-side secret storage for any approved key. Do not put provider secrets in frontend code or `VITE_` variables
+- A production scheduler, if automatic discovery is later required. Local V2 schedules are not that scheduler
+- Explicit approval before any live call, paid usage, or public-dataset ingestion
 
 Do not invent credentials. Do not print passwords. Do not create more Auth users. Do not modify Super Admin.
 
@@ -571,7 +594,7 @@ Do not invent credentials. Do not print passwords. Do not create more Auth users
 - Signed-in confirmation of account-to-person mapping is outstanding. Engine mapping is implemented. `sim-multi` on PurchRock remains ambiguous until a Super Admin records an explicit mapping
 - Signed-in confirmation of the CSM revision UI repair is outstanding. Engine tests passed. The agent browser showed Sign in
 - Signed-in confirmation of the redesigned Tasks and Collaboration page is outstanding. Automated workspace tests passed. The agent browser showed Sign in
-- Lead Generation Center V1 is implemented locally and waiting for signed-in UAT. Convert-to-deal remains unimplemented.
+- Lead Generation Center V1 and the V2 local foundation are implemented and waiting for signed-in UAT. Convert-to-deal remains unimplemented. Live property providers are not enabled.
 - Applied RLS, MFA, and production multi-tenant authorization are not done
 - Proposed account SQL was not applied
 - Live n8n Dead Lead / Acquisitions passes remain unverified
@@ -583,7 +606,9 @@ Do not invent credentials. Do not print passwords. Do not create more Auth users
 - Hosted Supabase recovery Site URL, redirect allowlist, template, SMTP, and provider password policy are unverified
 - Signed-in live recovery completion and real recovery-email delivery are unverified
 - Hosted recovery configuration and a live recovery-session walkthrough remain unverified. Recovery simulation is not a password change
-- Lead Management create/search/assign/qualify/convert, underwriting calculations, deal creation, and real document file upload are not implemented
+- `.data/reva-os.json` currently contains seed sandbox records only. `D-6kdt66` is missing. Do not restore or rewrite that file unless the owner asks.
+- Document Center UAT remains open. Re-run it with fictional files in `tests/fixtures/document-center-uat`. Do not mark it passed without signed-in evidence.
+- Lead Management convert-to-deal, underwriting calculations, and deal creation are not implemented. Document Center V2 local fictional upload is implemented; production storage is not.
 
 ## 14. Documents to read
 

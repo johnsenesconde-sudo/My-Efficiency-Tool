@@ -1,5 +1,29 @@
 # Changelog
 
+## 29 December 2026
+
+### Sandbox store fail-closed load
+
+- `loadOsState()` no longer writes seed data over an existing unreadable, corrupt, or invalid `.data/reva-os.json`. The API returns a clear load error and leaves the existing bytes unchanged. Seeding remains limited to a genuinely missing file on first local bootstrap.
+- Automated tests no longer call the live server on port 1234 or mutate `.data/reva-accounts.json` / `.data/reva-os.json`. Recovery denial checks use an isolated store. Live UAT record assertions now use isolated fixtures.
+- `npm test` passed 335 tests. Lint completed with existing warnings. Build succeeded.
+- The live store was not restored. Leftover PDFs under `.data/reva-documents/` were left in place. Document Center UAT remains open.
+
+### Document Center workspace layout
+
+- Replaced the narrow details drawer with a compact header, actionable counters, independent document rows, and a resizable split view.
+- Consolidated details into Preview, AI Analysis, Review, and History. Previous-version selection opens that stored file.
+- Request revision still requires an 8-character reviewer comment. Review restrictions were not weakened.
+- `npm test` reported 327 passed and 3 failed. The failures are live-store checks after the earlier store rewrite. Lint completed with existing warnings. Build succeeded.
+- Signed-in Document Center UI remains unverified. The agent browser showed Sign in.
+
+### Document Center revision comment
+
+- Request revision stays disabled until the designated reviewer types at least 8 characters.
+- The review drawer now explains that requirement beside the comment field. Save comment remains a separate optional note.
+- `npm test` passed 312 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in Document Center review UI remains unverified.
+
 ## 28 December 2026
 
 ### Lead Generation Center V1

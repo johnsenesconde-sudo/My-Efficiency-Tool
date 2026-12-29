@@ -13,7 +13,7 @@ Passing automated tests is not treated as proof that the signed-in interface wor
 
 ## 1. Executive summary
 
-The local Efficiency app is running from this folder on port 1234 and returned HTTP 200. The automated suite now passes **248** tests. Public Sign in, invalid sign-in, Forgot Password simulation, recovery password-policy rejection, and unauthenticated private API denial worked.
+The local Efficiency app is running from this folder on port 1234 and returned HTTP 200. The automated suite at the original 28 December audit passed **248** tests. Later local work raised the suite to 296 tests on 29 December 2026. That later count is not a signed-in PASS. Public Sign in, invalid sign-in, Forgot Password simulation, recovery password-policy rejection, and unauthenticated private API denial worked.
 
 Signed-in UI for every operational module remains **BLOCKED** in this pass because the agent browser showed Sign in and no passwords were available or invented.
 
@@ -28,6 +28,12 @@ A controlled demonstration is possible only as a labeled local sandbox walkthrou
 The 28 December 2026 roadmap audit confirmed the same Lead Management gaps: no create, search, assign, qualify, or convert controls. Current handoff skips a new lead when the property address already exists. Phase 1 is planned in `docs/PRODUCT_DEVELOPMENT_ROADMAP.md` and is not implemented.
 
 Later on 28 December 2026, Lead Generation Center V1 and the Lead Management V2 foundation were implemented locally. Lead Management now has create, search, filter, assignment, and a details drawer. Enrichment handoff flags a shared address for review instead of skipping the new lead. Convert-to-deal is still unimplemented. Signed-in UI remains unverified. See `docs/LEAD_GENERATION_UAT.md`.
+
+On 29 December 2026, Lead Generation V2 added published business-rule qualification, dataset import, source metadata, mock adapters, and local schedule configuration. Automated suite: 296 passed. Signed-in UI remains unverified. Live providers remain disabled. This later note does not convert the original 28 December audit classification into a signed-in PASS.
+
+Later on 29 December 2026, Document Center V2 added local PDF/DOCX/image upload, private sandbox storage, preview, download, versions, comments, and designated review. Automated suite: 311 passed. Signed-in Document Center UI remains unverified. This later note does not convert the original audit classification into a signed-in PASS.
+
+Later on 29 December 2026, Contract Intelligence V1 added local mock analysis, OCR flags, evidence-backed findings, a review queue, and proposed follow-up tasks that require human approval. Live AI is not implemented. Signed-in UI remains unverified. A later read found `.data/reva-os.json` rewritten to seed records; `D-6kdt66` was missing. This later note does not convert the original audit classification into a signed-in PASS.
 
 ## 2. Total functions identified
 
@@ -227,8 +233,9 @@ Records created by enrichment handoff can appear in the lead table in engine tes
 | F1 | Authorized user | List under-contract or blocked deals | Transaction cards | Transactions panel filters those stages | Source | PASS |
 | F2 | Authorized user | Milestone tracking UI | Milestone checklist | No dedicated milestone model on `Deal` | Source | NOT IMPLEMENTED |
 | F3 | Engine | Blocked deal cannot advance until document upload | Block remains until synthetic document exists | Engine scenario passed | `tests/reva-os.test.ts` | PASS |
-| F4 | VA / authorized user | Upload document | Persist fictional document | Textarea upload of `inspection-report.txt` | Source | PASS |
-| F5 | Any | Real file picker for deal documents | Local file upload | Document Center uses a textarea, not a file input | Source | NOT IMPLEMENTED |
+| F4 | VA / authorized user | Upload document | Persist fictional document | Document Center V2 local file upload plus legacy inspection text upload | Source and `tests/document-center-v2.test.ts` | PASS |
+| F5 | Any | Real file picker for deal documents | Local file upload | Document Center V2 uses a file input for PDF, DOCX, and approved images | Source | PASS for local sandbox; signed-in UI unverified |
+| F5a | VA / authorized user | Analyze Document mock extraction | Evidence-backed findings for human review | Contract Intelligence V1 mock analysis, OCR flag, review queue, version re-review | `tests/contract-intelligence-v1.test.ts` | PASS for local mock engine; signed-in UI unverified; live AI not implemented |
 | F6 | Engine | Document permission | Documents permission required | Permission tests passed | Permission tests | PASS |
 | F7 | Signed-in | Document retrieval and pending list | Signed-in Document Center | Browser blocked | Browser | BLOCKED |
 | F8 | Notifications | Pending document and deadline notices | Timing from published rules | Engine notification tests passed | Notification tests | PASS |

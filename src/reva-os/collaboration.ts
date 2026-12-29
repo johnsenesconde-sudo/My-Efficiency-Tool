@@ -1,6 +1,12 @@
 import { actingPerson } from "./permissions.ts"
 import type { Activity, Approval, DocumentRecord, OsState, Person, Task } from "./types.ts"
 
+function latestDocumentComment(document: DocumentRecord) {
+  const comments = document.comments ?? []
+  const revision = [...comments].reverse().find((row) => row.kind === "revision")
+  return revision?.text.trim() || null
+}
+
 export type CollaborationEntityType = "task" | "approval" | "deal" | "document" | "workspace" | "message"
 
 export type CollaborationFeedback = {
@@ -346,8 +352,8 @@ export function documentReviewFeedback(state: OsState, document: DocumentRecord)
     actionType: document.status === "Revision Required" ? "document_revision_required" : document.status === "Missing" ? "document_missing" : "document_in_review",
     previousStatus: null,
     resultingStatus: document.status,
-    message: document.content.trim() || null,
-    missingLegacyFeedback: document.status === "Revision Required" && !document.content.trim(),
+    message: latestDocumentComment(document),
+    missingLegacyFeedback: document.status === "Revision Required" && !latestDocumentComment(document),
     timestamp: document.updatedAt,
     nextAction: document.status === "Missing" ? "Upload the missing document." : document.status === "Revision Required" ? "Correct the document and upload a new version." : "Wait for document review.",
     href: "documents",

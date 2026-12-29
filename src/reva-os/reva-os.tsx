@@ -2,19 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { AcquisitionsLab } from "@/command/acquisitions-lab"
 import { DeadLeadLab } from "@/command/dead-lead-lab"
 import { Skeleton } from "@/components/ui/skeleton"
-import { currentTaskCollaboration, documentReviewFeedback, latestVaSubmission } from "@/reva-os/collaboration"
+import { currentTaskCollaboration, latestVaSubmission } from "@/reva-os/collaboration"
 import { metrics, pendingTaskReviews, visibleNavFor, visibleTaskReviews, workspaceVisiblePendingReviews } from "@/reva-os/engine"
 import { ReviewDecisionForm, type RunAction } from "@/reva-os/review-form"
 import { resolveNotificationTaskId } from "@/reva-os/task-workspace"
 import { TasksWorkspace } from "@/reva-os/tasks-workspace"
+import { DocumentsWorkspace } from "@/reva-os/documents-workspace"
 import { notificationBelongsToActor, notificationNextAction, notificationStateLabel, relatedNotifications, responsiblePersonName, visibleNotifications } from "@/reva-os/notifications"
-import { hasPermission } from "@/reva-os/permissions"
 import { LeadEnrichmentPanel } from "@/reva-os/lead-enrichment"
 import { LeadGenerationCenter } from "@/reva-os/lead-generation"
 import { LeadsWorkspace } from "@/reva-os/leads-workspace"
 import { OsOverview } from "@/reva-os/os-overview"
 import { OsToolbar } from "@/reva-os/os-toolbar"
-import { FOLDERS } from "@/reva-os/seed"
 import type { Deal, OsAction, OsState, ScenarioResult, Task } from "@/reva-os/types"
 import { applicableWorkflowForDeal, evaluateStageTransition, stageRequirementsForDeal, workspacePipelineStages } from "@/reva-os/workflow"
 import { WorkspacesPanel } from "@/reva-os/workspaces"
@@ -183,7 +182,7 @@ export function RealEstateOs({
       {module === "overview" && canAccessPage(navContext, "overview") ? <OsOverview state={state} onOpen={setDealId} platformRole={platformRole} /> : null}
       {module === "workspaces" && canAccessPage(navContext, "workspaces") ? <WorkspacesPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
       {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
-      {module === "generation" && canAccessPage(navContext, "generation") ? <LeadGenerationCenter key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
+      {module === "generation" && canAccessPage(navContext, "generation") ? <LeadGenerationCenter key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} accessToken={accessToken} /> : null}
       {module === "acquisitions" && canAccessPage(navContext, "acquisitions") ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} allowConsole={canRunAutomationConsoles(navContext)} /> : null}
       {module === "pipeline" && canAccessPage(navContext, "pipeline") ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
       {module === "underwriting" && canAccessPage(navContext, "underwriting") ? <Underwriting state={state} onOpen={setDealId} /> : null}
@@ -191,7 +190,7 @@ export function RealEstateOs({
       {module === "tasks" && canAccessPage(navContext, "tasks") ? <TasksWorkspace key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} focusTaskId={focusTaskId} onFocusConsumed={() => setFocusTaskId(null)} /> : null}
       {module === "submissions" && canAccessPage(navContext, "submissions") ? <TasksWorkspace key={`${state.selectedClientId}:${state.perspective}:submissions`} state={state} run={run} submissionsOnly focusTaskId={focusTaskId} onFocusConsumed={() => setFocusTaskId(null)} /> : null}
       {module === "approvals" && canAccessPage(navContext, "approvals") ? <ApprovalsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
-      {module === "documents" && canAccessPage(navContext, "documents") ? <DocumentsPanel key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} /> : null}
+      {module === "documents" && canAccessPage(navContext, "documents") ? <DocumentsWorkspace key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} accessToken={accessToken} onReload={reload} /> : null}
       {module === "notifications" && canAccessPage(navContext, "notifications") ? <NotificationsPanel state={state} run={run} onOpenModule={onModuleChange} allowedPages={allowed} onOpenTask={(taskId) => { setFocusTaskId(taskId); onModuleChange("tasks") }} /> : null}
       {module === "automations" && canAccessPage(navContext, "automations") ? <AutomationsPanel state={state} accessToken={accessToken} allowConsoles={canRunAutomationConsoles(navContext)} vaTools={platformRole === "va"} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
       {module === "reports" && canAccessPage(navContext, "reports") ? <Reports state={state} /> : null}
@@ -406,37 +405,6 @@ function ApprovalsPanel({ state, run }: { state: OsState; run: RunAction }) {
         )
       })}
     </div>
-  )
-}
-
-function DocumentsPanel({ state, run }: { state: OsState; run: RunAction }) {
-  const deals = clientRows(state.deals, state.selectedClientId)
-  const [dealId, setDealId] = useState(deals[0]?.id ?? "")
-  const [content, setContent] = useState("SYNTHETIC TEST DOCUMENT")
-  return (
-    <section className="grid gap-4">
-      <form className="grid gap-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5" onSubmit={(event) => {
-        event.preventDefault()
-        void run({ type: "uploadDocument", dealId, folder: FOLDERS[1], name: "inspection-report.txt", content })
-      }}>
-        <h2 className="text-lg font-semibold">Upload synthetic document</h2>
-        {!hasPermission(state, "documents") ? <p className="text-sm text-[var(--status-bad)]">The current sandbox role does not have documents permission in the active workspace configuration.</p> : null}
-        <select className={fieldClass} value={dealId} onChange={(event) => setDealId(event.target.value)}>{deals.map((deal) => <option key={deal.id}>{deal.id}</option>)}</select>
-        <textarea className="min-h-24 rounded-xl border border-[var(--line)] bg-[var(--desk)] p-3 text-sm" value={content} onChange={(event) => setContent(event.target.value)} />
-        <button type="submit" disabled={!hasPermission(state, "documents")} className="h-11 rounded-full bg-[var(--reva-blue)] px-4 text-sm font-medium text-white disabled:opacity-60">Upload to inspections folder</button>
-      </form>
-      {clientRows(state.documents, state.selectedClientId).map((doc) => {
-        const feedback = documentReviewFeedback(state, doc)
-        return (
-        <article key={doc.id} className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4 text-sm">
-          <p className="font-medium">{doc.dealId} · {doc.folder} · {doc.name}</p>
-          <p className="mt-1 text-[var(--ink-soft)]">{doc.status} · version {doc.version}</p>
-          {feedback ? <p className="mt-2 text-sm">Next action: {feedback.nextAction}</p> : null}
-          {doc.content ? <pre className="mt-2 whitespace-pre-wrap text-[var(--ink-soft)]">{doc.content}</pre> : <p className="mt-2 text-[var(--critical)]">Missing required document</p>}
-        </article>
-        )
-      })}
-    </section>
   )
 }
 

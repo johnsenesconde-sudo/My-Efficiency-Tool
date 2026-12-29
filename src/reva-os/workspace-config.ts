@@ -28,6 +28,41 @@ function configFor(state: OsState, clientId: string) {
   return state.workspaceConfigs.find((row) => row.clientId === clientId) ?? null
 }
 
+function awaitImportRules() {
+  return {
+    completeBusinessRules: (rules: WorkspaceConfig["businessRules"]) => {
+      const weights = rules?.scoringWeights ?? { geographic: 25, propertyType: 20, estimatedValue: 20, estimatedEquity: 20, ownershipDuration: 15 }
+      return {
+        leadQualificationCriteria: Array.isArray(rules?.leadQualificationCriteria) ? rules.leadQualificationCriteria : [],
+        requiredLeadFields: Array.isArray(rules?.requiredLeadFields) ? rules.requiredLeadFields : [],
+        acceptedMarkets: Array.isArray(rules?.acceptedMarkets) ? rules.acceptedMarkets : [],
+        propertyTypes: Array.isArray(rules?.propertyTypes) ? rules.propertyTypes : [],
+        sellerMotivationCriteria: Array.isArray(rules?.sellerMotivationCriteria) ? rules.sellerMotivationCriteria : [],
+        followUpRules: Array.isArray(rules?.followUpRules) ? rules.followUpRules : [],
+        contactRestrictions: Array.isArray(rules?.contactRestrictions) ? rules.contactRestrictions : [],
+        underwritingParameters: Array.isArray(rules?.underwritingParameters) ? rules.underwritingParameters : [],
+        rejectionConditions: Array.isArray(rules?.rejectionConditions) ? rules.rejectionConditions : [],
+        escalationConditions: Array.isArray(rules?.escalationConditions) ? rules.escalationConditions : [],
+        minValue: rules?.minValue ?? null,
+        maxValue: rules?.maxValue ?? null,
+        minEquityPercent: rules?.minEquityPercent ?? null,
+        minOwnershipYears: rules?.minOwnershipYears ?? null,
+        exclusions: Array.isArray(rules?.exclusions) ? rules.exclusions : [],
+        scoringWeights: weights,
+      }
+    },
+  }
+}
+
+function validateSavedBusinessRules(rules: WorkspaceConfig["businessRules"]) {
+  const errors: string[] = []
+  if (rules.minValue != null && rules.maxValue != null && rules.minValue > rules.maxValue) errors.push("Minimum estimated value cannot exceed the maximum.")
+  const weights = rules.scoringWeights
+  const total = weights.geographic + weights.propertyType + weights.estimatedValue + weights.estimatedEquity + weights.ownershipDuration
+  if (total !== 100) errors.push("Scoring weights must add up to 100.")
+  return errors
+}
+
 function personName(state: OsState, personId: string | null) {
   if (!personId) return null
   return state.people.find((row) => row.id === personId)?.name ?? personId
@@ -376,8 +411,12 @@ export function applyWorkspaceAction(current: OsState, action: OsAction): { stat
       return { state }
     }
     if (action.type === "saveBusinessRules") {
+      const { completeBusinessRules } = awaitImportRules()
+      const rules = completeBusinessRules(action.rules)
+      const errors = validateSavedBusinessRules(rules)
+      if (errors.length) return { state: current, error: errors.join(" ") }
       markDraft(config)
-      config.businessRules = action.rules
+      config.businessRules = rules
       history(config, state, "Saved workspace business rules.")
       return { state }
     }

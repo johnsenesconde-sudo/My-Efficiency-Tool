@@ -170,26 +170,35 @@ test("new workspace onboarding lists every missing requirement and starter kit d
   assert.match(again.error ?? "", /already present/)
 })
 
-test("live store clone preserves PurchRock operations, Northline isolation, and Cedar published submit rejection", () => {
-  const live = JSON.parse(fs.readFileSync(".data/reva-os.json", "utf8")) as OsState
-  const purchrock = asRole(live, "csm", "purchrock")
+test("isolated workspace fixture preserves PurchRock operations, Northline isolation, and Cedar published submit rejection", () => {
+  const created = applyAction(asRole(seedOsState(), "csm"), {
+    type: "createWorkspace",
+    name: "Cedar Demo",
+    code: "CD",
+    timezone: "America/Denver",
+    markets: ["Denver"],
+  })
+  assert.equal(created.error, undefined)
+  const starter = applyAction(asRole(created.state, "csm", "cd"), { type: "applyStarterConfiguration", clientId: "cd" })
+  assert.equal(starter.error, undefined)
+  const isolated = publishWorkspace(publishWorkspace(starter.state, "purchrock"), "cd")
+  const purchrock = asRole(isolated, "csm", "purchrock")
   assert.equal(applicableWorkflowForDeal(purchrock, "PR-2026-001").available, true)
   assert.equal(scoped(purchrock).deals.every((row) => row.clientId === "purchrock"), true)
-  const northline = asRole(live, "csm", "northline")
+  const northline = asRole(isolated, "csm", "northline")
   assert.equal(scoped(northline).deals.every((row) => row.clientId === "northline"), true)
   assert.equal(scoped(northline).tasks.some((row) => row.clientId === "purchrock"), false)
   const blocked = applyAction(northline, { type: "changeStage", dealId: "NL-2026-001", stage: "Qualified" })
   assert.match(blocked.error ?? "", /No published workflow is available/)
-  const cedar = live.workspaceConfigs.find((row) => row.clientId === "cd")
-  if (cedar?.status === "Published") {
-    const resubmit = applyAction(asRole(live, "csm", "cd"), { type: "submitConfigReview", clientId: "cd" })
-    assert.match(resubmit.error ?? "", /Only a Draft configuration can be submitted/)
-    assert.equal(resubmit.state.workspaceConfigs.find((row) => row.clientId === "cd")?.status, "Published")
-  }
+  const cedar = isolated.workspaceConfigs.find((row) => row.clientId === "cd")
+  assert.equal(cedar?.status, "Published")
+  const resubmit = applyAction(asRole(isolated, "csm", "cd"), { type: "submitConfigReview", clientId: "cd" })
+  assert.match(resubmit.error ?? "", /Only a Draft configuration can be submitted/)
+  assert.equal(resubmit.state.workspaceConfigs.find((row) => row.clientId === "cd")?.status, "Published")
   const cross = applyAction(northline, {
     type: "saveCompanyProfile",
     clientId: "purchrock",
-    profile: live.workspaceConfigs.find((row) => row.clientId === "purchrock")!.profile,
+    profile: isolated.workspaceConfigs.find((row) => row.clientId === "purchrock")!.profile,
   })
   assert.equal(cross.error, "Cross-client workspace access rejected.")
 })

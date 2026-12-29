@@ -1,6 +1,6 @@
 # REVA Real Estate OS product development roadmap
 
-Last updated: 28 December 2026  
+Last updated: 29 December 2026  
 Project: `C:\Users\Admin\Desktop\AI Project`  
 App: `http://127.0.0.1:1234/`  
 Branch: `Sandbox`
@@ -9,9 +9,9 @@ This is the live tracker. Source code and verified tests win if a document disag
 
 Statuses: `NOT STARTED`, `IN DEVELOPMENT`, `AUTOMATED TESTED`, `MANUAL UAT PENDING`, `BLOCKED`, `ACCEPTED`, `PRODUCTION READY`.
 
-Current verified suite: **284 passed**, 0 failed. Lint completed with existing warnings. Build succeeded. The agent browser showed Sign in. No phase is `ACCEPTED` or `PRODUCTION READY`.
+Current verified suite after the Document Center workspace layout: **327 passed**, 3 failed. The failures are live-store checks after `.data/reva-os.json` was rewritten to seed records at 3:03:34 PM. Lint completed with existing warnings. Build succeeded. The agent browser showed Sign in. No phase is `ACCEPTED` or `PRODUCTION READY`.
 
-Priority change on 28 December 2026: Lead Generation Center V1 and the Lead Management V2 foundation are now the active development work. See `docs/LEAD_GENERATION_ARCHITECTURE.md` and `docs/LEAD_GENERATION_UAT.md`.
+Priority on 29 December 2026: Lead Generation V2 local foundation remains in place. Document Center V2 local file handling is also implemented. Live providers remain disabled. See `docs/LEAD_GENERATION_ARCHITECTURE.md`, `docs/LEAD_GENERATION_UAT.md`, `docs/PROPERTY_DATA_PROVIDERS.md`, and `docs/DOCUMENT_CENTER_ARCHITECTURE.md`.
 
 ## Product direction
 
@@ -84,13 +84,13 @@ Lead Enrichment Connected Test was last live-probed on 28 December 2026 and retu
 
 **Development status.** `MANUAL UAT PENDING`
 
-**Features implemented.** Canonical lead, contact, and property identities. Manual create and edit. Search, filters, sorting, and pagination. VA assignment. Permission and restriction tracking. Activity history. Lead Generation Center with campaign criteria, mock sources, synthetic discovery, explainable scoring, review, approval, and idempotent handoff. Enrichment address matches are flagged for review instead of skipped. Convert-to-deal remains unimplemented.
+**Features implemented.** Canonical lead, contact, and property identities. Manual create and edit. Search, filters, sorting, and pagination. VA assignment. Permission and restriction tracking. Activity history. Lead Generation Center with campaign criteria, mock sources, synthetic discovery, explainable scoring, review, approval, and idempotent handoff. V2 adds published business-rule qualification, dataset import, source metadata, mock adapters, and local schedules. Enrichment address matches are flagged for review instead of skipped. Convert-to-deal remains unimplemented.
 
 **Acceptance criteria.** An uploaded synthetic lead can be normalized, reviewed, approved, transferred into Lead Management, assigned to an authorized VA, and updated without duplicate records or cross-workspace exposure. Lead Generation V1 acceptance is listed in the owner request and `docs/LEAD_GENERATION_UAT.md`.
 
-**Test evidence.** `tests/lead-generation.test.ts` and the enrichment handoff test passed. `npm test` passed 284 tests. Signed-in UI unverified.
+**Test evidence.** `tests/lead-generation.test.ts`, `tests/lead-generation-v2.test.ts`, and the enrichment handoff test passed. `npm test` passed 296 tests. Signed-in UI unverified.
 
-**Known blockers.** Signed-in UAT is outstanding. Connected enrichment webhook was not re-probed in this pass. Workspace `businessRules` are still not the Lead Management qualification engine. Convert-to-deal is Phase 2.
+**Known blockers.** Signed-in UAT is outstanding. Connected enrichment webhook was not re-probed in this pass. Lead Generation V2 discovery consumes published workspace business rules. Lead Management itself still does not independently qualify existing leads. Convert-to-deal is Phase 2. Live property providers are not enabled.
 
 **Manual UAT requirements.** Follow `docs/LEAD_GENERATION_UAT.md`.
 
@@ -144,11 +144,19 @@ Lead Enrichment Connected Test was last live-probed on 28 December 2026 and retu
 
 **Objective.** Secure file handling and human-confirmed extraction.
 
-**Development status.** `NOT STARTED`
+**Development status.** `MANUAL UAT PENDING`
 
-**Features implemented.** Document Center stores synthetic textarea text. SOP `.txt` / `.md` upload exists in Client Workspaces.
+**Features implemented.** Document Center V2 accepts local PDF, DOCX, and approved image uploads, stores them privately in the sandbox, and supports preview, download, search, categories, versions, comments, submission, designated review, and notifications. The workspace uses a split view with Preview, AI Analysis, Review, and History tabs. Contract Intelligence V1 adds local mock analysis, OCR flags, evidence-backed findings, a review queue, human confirmation, and proposed follow-up tasks that require Client or CSM approval. SOP `.txt` / `.md` upload remains in Client Workspaces. Live AI extraction is not implemented.
 
-**Next action.** After Phase 2. Treat uploads as untrusted.
+**Acceptance criteria.** An authorized VA can upload a fictional file, submit it, and receive a designated reviewer decision without cross-workspace exposure or filename overwrite. Mock analysis findings stay attached to the source document and version and require human review.
+
+**Test evidence.** `tests/document-center-v2.test.ts` and `tests/contract-intelligence-v1.test.ts` cover the local engine. After the Document Center layout pass, `npm test` reported 327 passed and 3 failed. The failures remain live-store checks. Signed-in UI unverified.
+
+**Known blockers.** Signed-in UAT is outstanding. Malware scanning and production storage are not implemented. Live AI document processing is not implemented. The live sandbox store currently contains seed documents only; `D-6kdt66` is missing from `.data/reva-os.json`.
+
+**Manual UAT requirements.** Follow `docs/DOCUMENT_CENTER_UAT.md` and `docs/CONTRACT_INTELLIGENCE_UAT.md`. Use fictional files only.
+
+**Next action.** Restore or re-create authorized sandbox records only with owner approval. Owner completes signed-in Document Center and Contract Intelligence UAT. Do not accept real client documents until malware scanning and production storage exist.
 
 ## Phase 6 — Transaction Coordination
 

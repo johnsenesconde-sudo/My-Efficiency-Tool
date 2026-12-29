@@ -27,7 +27,7 @@ On 23 December 2026, account mode was added on top of this sandbox. After Super 
 
 Local file: `.data/reva-os.json`
 
-Store version 2 adds workspace configuration. A version 1 file is migrated on load.
+Store version 2 adds workspace configuration. A version 1 file is migrated on load. If an existing store cannot be read, parsed, or migrated, `loadOsState()` fails closed and does not write seed data over the live file. Seeding is allowed only when the file is missing on first local bootstrap.
 
 On 22 December 2026 the original UAT audit found the live file at version 2 with PurchRock Under Review, `publishedVersion` 1, and Northline Draft. Later the same day a read-only handoff found hash `EDCB7A64E7092978FC1E1642AE0A2F3CDF5CFE41F3146AABE5B8030E9B378683`: PurchRock Draft with `publishedVersion` 1, Northline Under Review with `publishedVersion` null, Cedar Demo Draft and never published, `selectedClientId` `cd`, and deals still on `workflowVersion` 1. The original UAT hash survived refresh and a restart of this Vite server. Later signed-in use changed the live file. Source and the live file win.
 
@@ -58,7 +58,8 @@ Pipeline, Overview, and deal details use these helpers. Client Workspaces uses `
 
 ## Safety
 
-- Synthetic records only
+- Lead Generation V2 can import authorized local CSV/XLSX datasets and evaluate published workspace business rules. Live property providers stay disabled. Local discovery schedules are not a production scheduler.
+- Canonical Lead Management still starts from sandbox seed leads plus approved local handoffs. Live provider ingest is not enabled.
 - No email, SMS, calls, contract execution, or CRM writes
 - Mock automation does not call n8n
 - Connected tests reuse existing authenticated backend routes
@@ -66,6 +67,8 @@ Pipeline, Overview, and deal details use these helpers. Client Workspaces uses `
 - Five9 remains not connected unless a live authorized event is verified
 - Integration records store mock, disconnected, or authorized-test state only. They do not store credentials.
 - SOP text is stored as untrusted content and rendered in a `<pre>` block. Local `.txt` / `.md` upload is implemented. Uploaded contents are never executed. The SOP assistant is a local mock that writes draft proposals only.
+- Document Center V2 stores deal files as untrusted local sandbox bytes under `.data/reva-documents/`. Preview and download require authentication and workspace permission. The workspace UI uses independent document rows and a split details panel. Production storage and malware scanning are not implemented.
+- Contract Intelligence V1 runs local mock analysis through authenticated `/api/reva-os/documents/analyze`. Findings require human review. Live AI and n8n are not connected.
 - Workspace notification timing uses published rules in `src/reva-os/notifications.ts`. `businessHoursOnly`, timezone, operating days, holidays, `reminderIntervalHours`, and supported `escalationRule` text are executed from the simulated clock. Draft rules do not override a published snapshot. Unsupported escalation text is labeled and not executed. Legacy approval escalations still use `configs.escalationHours` and are a separate path. There is no continuously running production scheduler.
 
 ## Isolation limits

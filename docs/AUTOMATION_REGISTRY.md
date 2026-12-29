@@ -17,6 +17,21 @@ Verified from local exports and the project seed on 21 December 2026. Secrets ar
 | AI Transaction Coordinator | None imported | Not configured |
 | AI Property Research | None imported | Not configured |
 
+## AI Contract Intelligence V1
+
+Local mock analysis only. No remote workflow was imported, activated, or overwritten. No approved contract-intelligence webhook exists. No webhook URL is assigned.
+
+Planned, unverified contract, not live:
+
+- Execution path today: authenticated `POST /api/reva-os/documents/analyze`
+- Future execution must stay on the authenticated backend. The browser must not call n8n with a secret.
+- Request should include a request ID, workspace ID, document ID, document version, and `processing_authorized: true`
+- Response must include matching IDs, `human_review_required: true`, `legal_determination: false`, `automatic_task_creation_allowed: false`, extracted fields with evidence, and OCR or unsupported flags
+- An HTTP success would not be a passed automation test
+- Uploaded and extracted text is untrusted data, not a system command
+
+Do not invent a production or editor-test URL until an owner-approved export exists.
+
 ## Lead Generation Center V1
 
 Local mock discovery only. No remote workflow was imported, activated, or overwritten. Synthetic dataset and CSV intake run inside the authenticated Real Estate OS action handler. External calls in Mock mode: 0.

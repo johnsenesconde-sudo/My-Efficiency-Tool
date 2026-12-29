@@ -1,10 +1,7 @@
 import assert from "node:assert/strict"
-import fs from "node:fs"
-import path from "node:path"
 import test from "node:test"
 import { canViewTaskCollaboration, clientOutstandingTasks, latestDecisionFeedback, latestRevisionFeedback, latestVaSubmission, overviewReviewRow, overviewTaskRow, submittedTasksWaitingOnCsm, taskFeedbackHistory, visibleRevisionTasks } from "../src/reva-os/collaboration.ts"
 import { actorCanDecideReview, applyAction, metrics, scoped, visibleTaskReviews, workspaceVisiblePendingReviews } from "../src/reva-os/engine.ts"
-import { migrateOsState } from "../src/reva-os/migrate.ts"
 import { seedOsState } from "../src/reva-os/seed.ts"
 import type { OsState } from "../src/reva-os/types.ts"
 
@@ -454,27 +451,22 @@ test("Northline cannot see a PurchRock CSM-routed submission", () => {
   assert.equal(latestVaSubmission(northlineClient, purchrockTask), null)
 })
 
-test("live T-dkz03v remains a visible CSM submission on a cloned store", () => {
-  const file = path.resolve(".data/reva-os.json")
-  if (!fs.existsSync(file)) return
-  const live = migrateOsState(JSON.parse(fs.readFileSync(file, "utf8")) as OsState)
-  const task = live.tasks.find((row) => row.id === "T-dkz03v")
-  if (!task || task.status !== "Submitted for Review") return
-  const clientState = withPerspective(live, "client", "purchrock")
-  const csmState = withPerspective(live, "csm", "purchrock")
-  const vaState = withPerspective(live, "va", "purchrock")
-  const northline = withPerspective(live, "csm", "northline")
-  assert.equal(task.waitingOn, "CSM")
-  assert.equal(task.evidence, "Synthetic completed work")
-  assert.equal(live.approvals.some((row) => row.id === "AP-tk363x" && row.taskId === "T-dkz03v" && row.status === "Pending Review" && row.approverId === "pr-csm"), true)
-  assert.equal(visibleTaskReviews(clientState).some((row) => row.task.id === "T-dkz03v"), false)
-  assert.equal(clientOutstandingTasks(clientState).some((row) => row.id === "T-dkz03v"), true)
-  assert.equal(submittedTasksWaitingOnCsm(clientState).some((row) => row.id === "T-dkz03v"), true)
-  assert.equal(workspaceVisiblePendingReviews(clientState).some((row) => row.task.id === "T-dkz03v"), true)
-  assert.equal(overviewTaskRow(clientState, task).meta.includes("Synthetic completed work"), true)
-  assert.equal(visibleTaskReviews(csmState).some((row) => row.task.id === "T-dkz03v"), true)
-  assert.equal(visibleTaskReviews(vaState).some((row) => row.task.id === "T-dkz03v"), true)
-  assert.equal(latestVaSubmission(csmState, task)?.message, "Synthetic completed work")
-  assert.equal(latestVaSubmission(northline, task), null)
-  assert.equal(workspaceVisiblePendingReviews(northline).some((row) => row.task.id === "T-dkz03v"), false)
+test("an isolated CSM submission remains visible without reading the live store", () => {
+  const { state, task } = assignSubmitAndReview("csm", "Isolated CSM submission visibility")
+  const submitted = state.tasks.find((row) => row.id === task.id)!
+  const clientState = withPerspective(state, "client", "purchrock")
+  const csmState = withPerspective(state, "csm", "purchrock")
+  const vaState = withPerspective(state, "va", "purchrock")
+  const northline = withPerspective(state, "csm", "northline")
+  assert.equal(submitted.status, "Submitted for Review")
+  assert.equal(submitted.waitingOn, "CSM")
+  assert.equal(visibleTaskReviews(clientState).some((row) => row.task.id === task.id), false)
+  assert.equal(clientOutstandingTasks(clientState).some((row) => row.id === task.id), true)
+  assert.equal(submittedTasksWaitingOnCsm(clientState).some((row) => row.id === task.id), true)
+  assert.equal(workspaceVisiblePendingReviews(clientState).some((row) => row.task.id === task.id), true)
+  assert.equal(visibleTaskReviews(csmState).some((row) => row.task.id === task.id), true)
+  assert.equal(visibleTaskReviews(vaState).some((row) => row.task.id === task.id), true)
+  assert.equal(latestVaSubmission(csmState, submitted)?.message, "Isolated CSM submission visibility evidence")
+  assert.equal(latestVaSubmission(northline, submitted), null)
+  assert.equal(workspaceVisiblePendingReviews(northline).some((row) => row.task.id === task.id), false)
 })

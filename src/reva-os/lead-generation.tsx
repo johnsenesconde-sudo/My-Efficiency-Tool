@@ -11,13 +11,21 @@ const fieldClass =
 
 type QueueFilter = "all" | "matching" | "review" | "approval" | "restricted" | "transferred"
 
-export function LeadGenerationCenter({ state, run }: { state: OsState; run: RunAction }) {
+export function LeadGenerationCenter({ state, run, accessToken }: { state: OsState; run: RunAction; accessToken?: string }) {
   const [filter, setFilter] = useState<QueueFilter>("all")
   const [search, setSearch] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [campaignOpen, setCampaignOpen] = useState(false)
   const [csvText, setCsvText] = useState("")
+  const [importFileName, setImportFileName] = useState("dataset.csv")
+  const [importRows, setImportRows] = useState<Record<string, string>[]>([])
+  const [importPreview, setImportPreview] = useState<string | null>(null)
+  const [referralName, setReferralName] = useState("")
+  const [referralAddress, setReferralAddress] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const qualification = state.workspaceConfigs.find((row) => row.clientId === state.selectedClientId)
+  const schedules = (state.discoverySchedules ?? []).filter((row) => row.clientId === state.selectedClientId)
+  const imports = (state.datasetImports ?? []).filter((row) => row.clientId === state.selectedClientId)
   const metrics = campaignMetrics(state)
   const campaigns = state.campaigns.filter((row) => row.clientId === state.selectedClientId)
   const sources = state.leadSources.filter((row) => row.clientId === state.selectedClientId)
@@ -84,6 +92,10 @@ export function LeadGenerationCenter({ state, run }: { state: OsState; run: RunA
                 <span className="text-xs text-[var(--ink-soft)]">{source.state}</span>
               </div>
               <p className="mt-1 text-sm text-[var(--ink-soft)]">{source.notes}</p>
+              <p className="mt-1 text-xs text-[var(--ink-soft)]">Provider {source.providerName || source.name} · authorization {source.authorizationStatus || "not_authorized"} · connection {source.connectionStatus || source.state} · last import {source.lastSuccessfulImport ?? "none"}</p>
+              <p className="mt-1 text-xs text-[var(--ink-soft)]">Provenance: {source.dataProvenance || "Local sandbox record"} · duplicate policy: {source.duplicatePolicy || "independent_until_reviewed"}</p>
+              <p className="mt-1 text-xs text-[var(--ink-soft)]">Restrictions: {(source.usageRestrictions ?? []).join("; ") || "Local use only"}</p>
+              {source.errorHistory?.[0] ? <p className="mt-1 text-xs text-[var(--status-bad)]">Last error: {source.errorHistory[0].message}</p> : null}
             </article>
           ))}
         </div>
@@ -108,6 +120,9 @@ export function LeadGenerationCenter({ state, run }: { state: OsState; run: RunA
             <p className="mt-2 text-sm text-[var(--ink-soft)]">
               {campaign.criteria.cities.join(", ") || "Any city"} · {campaign.criteria.propertyTypes.join(", ") || "Any type"} · value {campaign.criteria.minValue ?? "—"} to {campaign.criteria.maxValue ?? "—"}
             </p>
+            <p className="mt-1 text-xs text-[var(--ink-soft)]">
+              Workspace business rules: {qualification ? `${qualification.status} version ${qualification.publishedVersion ?? qualification.version}` : "none"} · markets {(qualification?.businessRules.acceptedMarkets ?? []).join(", ") || "none"} · types {(qualification?.businessRules.propertyTypes ?? []).join(", ") || "none"}
+            </p>
             {canConfigure ? <CriteriaEditor campaign={campaign} run={act} /> : null}
           </article>
         ))}
@@ -117,6 +132,44 @@ export function LeadGenerationCenter({ state, run }: { state: OsState; run: RunA
             <textarea id="generation-csv" className="min-h-24 rounded-xl border border-[var(--line)] bg-[var(--desk)] p-3 text-sm" value={csvText} onChange={(event) => setCsvText(event.target.value)} placeholder="ownerName,address,city,state,zip,propertyType,estimatedValue,estimatedEquityPercent,ownershipYears,permission" />
             {demo ? <button type="button" className="h-11 w-fit rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "runDiscovery", campaignId: demo.id, sourceId: `${state.selectedClientId}-src-csv`, csvText })}>Run CSV discovery</button> : null}
             <button type="button" className="h-11 w-fit rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "surfaceDeadLeadOpportunities" })}>Surface existing-lead reactivation opportunities</button>
+            <label className="text-sm text-[var(--ink-soft)]" htmlFor="generation-dataset">Upload an authorized CSV or XLSX property dataset</label>
+            <input id="generation-dataset" className={fieldClass} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (!file || !accessToken) return
+              void file.arrayBuffer().then(async (buffer) => {
+                const bytes = new Uint8Array(buffer)
+                let binary = ""
+                bytes.forEach((byte) => { binary += String.fromCharCode(byte) })
+                const response = await fetch("/api/reva-os/dataset-preview", {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ fileName: file.name, contentBase64: btoa(binary), sourceId: `${state.selectedClientId}-src-${file.name.toLowerCase().endsWith(".xlsx") ? "xlsx" : "csv"}` }),
+                })
+                const body = await response.json() as { ok: boolean; error?: string; preview?: { rowCount: number; reviewRequired: number; duplicates: number; restrictedOrUnknown: number; fileName: string }; rows?: Record<string, string>[] }
+                if (!response.ok || !body.ok || !body.preview) {
+                  setError(body.error || "The dataset preview failed.")
+                  return
+                }
+                setImportFileName(body.preview.fileName)
+                setImportRows(body.rows ?? [])
+                setImportPreview(`Preview ${body.preview.fileName}: ${body.preview.rowCount} rows, ${body.preview.reviewRequired} need review, ${body.preview.duplicates} duplicate candidates, ${body.preview.restrictedOrUnknown} restricted or unknown permission. Outreach authorized: 0.`)
+              })
+            }} />
+            {importPreview ? <p className="text-sm text-[var(--ink-soft)]">{importPreview} Uploaded contents are untrusted and are never executed.</p> : null}
+            {demo && importRows.length ? <button type="button" className="h-11 w-fit rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "importPropertyDataset", campaignId: demo.id, sourceId: `${state.selectedClientId}-src-${importFileName.toLowerCase().endsWith(".xlsx") ? "xlsx" : "csv"}`, fileName: importFileName, rows: importRows })}>Import previewed dataset</button> : null}
+            <div className="grid gap-2 md:grid-cols-2">
+              <input className={fieldClass} value={referralName} onChange={(event) => setReferralName(event.target.value)} placeholder="Referral or inbound owner name" />
+              <input className={fieldClass} value={referralAddress} onChange={(event) => setReferralAddress(event.target.value)} placeholder="Property address" />
+            </div>
+            {demo ? (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="h-11 rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "recordReferralIntake", campaignId: demo.id, ownerName: referralName, address: referralAddress, city: "", state: "", zip: "", permission: "unknown" })}>Record referral intake</button>
+                <button type="button" className="h-11 rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "recordInboundSellerIntake", campaignId: demo.id, ownerName: referralName, address: referralAddress, city: "", state: "", zip: "", permission: "unknown" })}>Record inbound seller intake</button>
+                <button type="button" className="h-11 rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "runMockPropertyAdapter", campaignId: demo.id, sourceId: `${state.selectedClientId}-src-provider`, adapterId: "mock-attom" })}>Run mock property adapter</button>
+                <button type="button" className="h-11 rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "saveDiscoverySchedule", campaignId: demo.id, sourceId: `${state.selectedClientId}-src-synthetic`, cadence: "daily", enabled: true })}>Save daily local schedule</button>
+                <button type="button" className="h-11 rounded-full border border-[var(--line)] px-4 text-sm" onClick={() => void act({ type: "evaluateDiscoverySchedules" })}>Evaluate local schedules</button>
+              </div>
+            ) : null}
           </div>
         ) : null}
         <p className="text-xs text-[var(--ink-soft)]">Demo fixture expects {DEMO_EXPECTED.reviewedPurchRock} PurchRock synthetic records. Expected matching count: {DEMO_EXPECTED.matching}.</p>
@@ -147,6 +200,17 @@ export function LeadGenerationCenter({ state, run }: { state: OsState; run: RunA
           </button>
         ))}
       </div>
+
+      <section className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
+        <h2 className="text-sm font-medium">Local discovery schedules</h2>
+        <p className="mt-1 text-sm text-[var(--ink-soft)]">These are local schedule settings evaluated from the simulated clock. They are not a continuously running production scheduler. Automatic external execution stays disabled.</p>
+        {schedules.length === 0 ? <p className="mt-2 text-sm text-[var(--ink-soft)]">No local discovery schedule is saved.</p> : (
+          <ul className="mt-2 grid gap-2 text-sm">
+            {schedules.map((item) => <li key={item.id}>{item.id} · {item.cadence} · {item.enabled ? "enabled" : "disabled"} · external execution {item.automaticExternalExecution ? "on" : "off"} · last run {item.lastRunKey ?? "none"}</li>)}
+          </ul>
+        )}
+        {imports.length ? <p className="mt-2 text-xs text-[var(--ink-soft)]">Latest import {imports[0]?.fileName} · {imports[0]?.rowCount} rows · provenance preserved.</p> : null}
+      </section>
 
       <section className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
         <h2 className="text-sm font-medium">Execution history</h2>
@@ -273,6 +337,8 @@ function OpportunityDrawer({ state, opportunity, run, onClose }: { state: OsStat
         <button type="button" className="rounded-full border border-[var(--line)] px-3 py-2 text-sm" onClick={onClose}>Close</button>
       </div>
       <p className="mt-3 text-sm">Score {opportunity.score} / 100 · {opportunity.scoreVersion}. This is a criteria match, not a probability of motivation or conversion.</p>
+      <p className="mt-1 text-sm text-[var(--ink-soft)]">Business-rule version {opportunity.businessRuleVersion ?? "none"} · {opportunity.businessRuleOrigin ?? "none"}.</p>
+      {(opportunity.qualificationExplanation ?? []).length ? <ul className="mt-2 grid gap-1 text-sm text-[var(--ink-soft)]">{opportunity.qualificationExplanation.map((line) => <li key={line}>{line}</li>)}</ul> : null}
       <p className="mt-1 text-sm text-[var(--ink-soft)]">Permission: {opportunity.permission}. {outreachAllowed(opportunity.permission, opportunity.restrictions) ? "Contact permission is recorded as approved." : "Outreach is not authorized."}</p>
       {opportunity.duplicateCandidateIds.length ? <p className="mt-2 text-sm text-[var(--status-warn)]">Duplicate candidates: {opportunity.duplicateCandidateIds.join(", ")}. Records stay independent.</p> : null}
       {opportunity.missing.length ? <p className="mt-2 text-sm text-[var(--status-warn)]">Missing information: {opportunity.missing.join(", ")}</p> : null}
