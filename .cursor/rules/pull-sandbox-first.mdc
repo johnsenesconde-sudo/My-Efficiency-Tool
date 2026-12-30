@@ -1,0 +1,47 @@
+---
+description: Fetch and fast-forward latest colleague Sandbox before any edit or Sandbox push
+alwaysApply: true
+---
+
+# Sandbox-only GitHub workflow
+
+This workspace tracks `https://github.com/johnsenesconde-sudo/My-Efficiency-Tool.git`.
+
+Work on `Sandbox`. Pull from `Sandbox`. Commit to `Sandbox`. Push to `Sandbox`. Never touch `main` unless the owner explicitly approves that exact action.
+
+## Before any edit
+
+Before inspecting files to apply a requested change, and before applying any code, docs, or rule edit:
+
+1. Confirm the current branch is `Sandbox`. If it is not, switch to `Sandbox` unless the user explicitly named another branch. Do not switch branches when the user said not to switch, or when unfinished local work would be disturbed.
+2. Run `git fetch origin`.
+3. Fast-forward local `Sandbox` only when the working tree is clean: `git pull --ff-only origin Sandbox`.
+4. Report the resulting commit SHA if it changed.
+5. Only then inspect files and apply the requested change.
+
+If local work is unfinished, or the working tree has uncommitted or staged changes:
+
+- Do not pull, merge, rebase, reset, stash, clean, or discard anything.
+- Fetch first with `git fetch origin`.
+- Report whether `origin/Sandbox` moved, and list the new `origin/Sandbox` commits.
+- Ask before combining those remote updates with the local work.
+
+If the fast-forward cannot complete, stop and report the conflict. Do not merge, rebase, or force-push unless the user explicitly asks.
+
+## Before any push to Sandbox
+
+When the user asks to save, commit, or put work on GitHub, and before any push to `Sandbox`:
+
+1. Run `git fetch origin`.
+2. If local `Sandbox` is behind `origin/Sandbox` and the working tree is clean, fast-forward with `git pull --ff-only origin Sandbox`.
+3. If local work is unfinished, or local `Sandbox` and `origin/Sandbox` have diverged, stop. Fetch, report the new `origin/Sandbox` commits, and ask before combining.
+4. Push only to `origin/Sandbox` with `git push origin Sandbox`. Never use a bare `git push`.
+5. After the push, run `git fetch origin` and verify `origin/Sandbox` has the new commit.
+
+## Hard stops
+
+- Never touch `main`. Do not commit, push, merge, or otherwise update `main` unless the user explicitly asks.
+- Never force-push.
+- Never discard local changes.
+- Never reset, stash, or clean to make a pull, checkout, or conflict disappear.
+- Never overwrite a colleague's `Sandbox` commit.

@@ -17,6 +17,10 @@ Verified from local exports and the project seed on 21 December 2026. Secrets ar
 | AI Transaction Coordinator | None imported | Not configured |
 | AI Property Research | None imported | Not configured |
 
+## Lead Generation Center V4
+
+Local mock search only. Export: `docs/n8n/REVA_Lead_Generation_Center_V4.json`. Do not overwrite the V3 workflow in `automations/REVA_Lead_Generation_Center_V3.json`. Live mode, Firecrawl, and RentCast stay disabled. The V4 webhook was not imported or activated.
+
 ## Lead Generation Center V1
 
 Local mock discovery only. No remote workflow was imported, activated, or overwritten. Synthetic dataset and CSV intake run inside the authenticated Real Estate OS action handler. External calls in Mock mode: 0.

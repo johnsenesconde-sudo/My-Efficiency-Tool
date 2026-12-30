@@ -1,5 +1,14 @@
 # Changelog
 
+## 30 December 2026
+
+### Lead Generation Center V4 local demonstration
+
+- Extended the existing Lead Generation Center with nationwide search controls, a source registry, mock execution, staging review, and CSV download.
+- Added a separate V4 n8n export. The V3 workflow was not overwritten.
+- Live Firecrawl, RentCast, county retrieval, paid calls, and Lead Management import of demo rows stay disabled.
+- Proposed V4 tables were not applied.
+
 ## 28 December 2026
 
 ### Lead Generation Center V1

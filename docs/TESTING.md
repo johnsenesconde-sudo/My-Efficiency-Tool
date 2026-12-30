@@ -36,6 +36,7 @@ Current automated tests:
 - `tests/reva-os-uat.test.ts`
 - `tests/lead-enrichment.test.ts`
 - `tests/lead-generation.test.ts`
+- `tests/lead-generation-v4.test.ts`
 
 On 22 December 2026, after the Client Workspaces UAT audit, `npm test` passed 45 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded.
 
