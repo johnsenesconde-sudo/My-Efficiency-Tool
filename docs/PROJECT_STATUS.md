@@ -1,6 +1,6 @@
 # Project status
 
-Last verified: 29 December 2026, sandbox store fail-closed load and test isolation. Automated suite: 335 passed. Signed-in UAT remains pending. Lead Generation V2 remains in the working tree. Document Center UAT remains open.
+Last verified: 30 December 2026, Lead Generation V4 stabilization. Automated suite: 349 passed. Lint completed with existing warnings. Build succeeded. Signed-in UAT remains pending. Document Center UAT remains open. Lead Generation V4 signed-in UAT is blocked because the agent browser showed Sign in.
 
 This file records current state. It is not a permanent rule file. Permanent rules are in `AGENTS.md`.
 
@@ -9,7 +9,8 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - App URL: `http://127.0.0.1:1234/`
 - Folder serving port 1234: `C:\Users\Admin\Desktop\AI Project`
 - Git branch: `Sandbox`
-- Working tree: uncommitted local work on branch `Sandbox`, including Lead Generation V2 and Document Center V2. Nothing in this pass was committed, pushed, or deployed.
+- HEAD at the start of the 30 December 2026 V4 stabilization pass: `c7e1677`. Local `Sandbox` matched `origin/Sandbox`.
+- Working tree after that pass: uncommitted Lead Generation V4 stabilization edits. `supabase/.temp/` remains an untracked generated leftover and was not deleted. Nothing in this pass was committed, pushed, or deployed.
 
 ## Implemented
 
@@ -55,6 +56,7 @@ This file records current state. It is not a permanent rule file. Permanent rule
 - Owner-approved Super Admin: on 28 December 2026 the owner approved one additional live Auth user for `robert.mendoza@revaglobal.com`. Local account `super-admin-robert-mendoza` was created as Super Admin, linked by the provider-returned Auth user id, and required to change the temporary password on first sign-in. The existing Super Admin `owner-super-admin` was not changed. No invitation or recovery email was sent. The password was shown once and was not stored.
 - Lead Generation Center V1: Operations navigation includes Lead Generation Center. Canonical leads now carry contact and property IDs. Mock discovery scores a 31-record PurchRock synthetic dataset, keeps duplicate candidates independent, and transfers approved permitted records into Lead Management. Live data providers are not configured. Signed-in UI remains unverified.
 - Lead Generation V2 local foundation: published workspace business rules qualify discovery results, CSV/XLSX and CRM-export datasets can be previewed and imported, source records store authorization and provenance metadata, mock property adapters run with zero external calls, and local daily or weekly schedules can be saved. Live providers remain disabled. Signed-in UI remains unverified.
+- Lead Generation Center V4 local demonstration: nationwide mock search, source registry, staging review, and CSV download. Live Firecrawl, RentCast, n8n, and paid calls stay disabled. Demo rows cannot enter Lead Management. Signed-in V4 UI remains unverified.
 - Document Center V2 local foundation: authorized users can upload fictional PDF, DOCX, and approved image files into private sandbox storage, preview supported types, download, search, version, comment, submit, and complete designated review. Existing document IDs were preserved. Request revision stays disabled until the designated reviewer types at least 8 characters, and the page explains that requirement. The workspace now uses a split view, independent document rows, and Preview, AI Analysis, Review, and History tabs. Malware scanning, production storage, and live AI extraction are not implemented. Signed-in UI remains unverified.
 - Contract Intelligence V1 local mock foundation: Document Center can analyze a stored document, extract PDF/DOCX/legacy text, flag OCR, show evidence-backed findings, and queue human review. Proposed follow-up tasks require Client or CSM approval. Live AI and n8n are not connected. Signed-in UI remains unverified.
 - Lead Management V2 foundation: create, edit, search, filter, sort, pagination, assignment, and a details drawer. Existing lead IDs were preserved.
@@ -407,6 +409,22 @@ Earlier Client Workspaces UAT evidence from the same date remains historical for
 - `.data/reva-accounts.json` SHA-256 before and after this pass: `1711E6CB7788B9F45BAD98650A94D11FC400E5007A0357D212F5EB1BF5035F18`. `recovery.denied` remained 39. Super Admin records remained. Credentials were not changed.
 - The three leftover PDF files under `.data/reva-documents/purchrock/` remained.
 - Document Center UAT remains open. Signed-in Document Center UI was not verified. The agent browser was not used for a signed-in walkthrough in this pass.
+- No SQL, deploy, commit, or push was performed.
+
+## Verified on 30 December 2026, Lead Generation V4 stabilization
+
+- Port 1234 was owned by Vite from `C:\Users\Admin\Desktop\AI Project`. Homepage returned HTTP 200.
+- Starting HEAD was `c7e1677` on `Sandbox`. Local branch matched `origin/Sandbox`.
+- Baseline before edits: `npm test` 343 passed, `npm run lint` completed with existing warnings, `npm run build` succeeded.
+- Unauthenticated GET and POST `/api/lead-generation/` routes returned 401.
+- Confirmed local defects were repaired: disabled-source demo searches no longer return synthetic rows; CSV export now includes `isDemo`; corrupt `.data/lead-generation/index.json` fails closed; request IDs and download names are sanitized; campaign IDs must belong to the selected workspace; review controls follow reviewer roles.
+- After those repairs, `npm test` passed 349 tests. Lint completed with existing warnings. Build succeeded.
+- `.data/reva-os.json` SHA-256 stayed `072BBFA3A5CCCA20D080E8E5874E63FB7475DDF02AF4CEC4A425364329FA0F2F`.
+- `.data/reva-accounts.json` SHA-256 stayed `1711E6CB7788B9F45BAD98650A94D11FC400E5007A0357D212F5EB1BF5035F18`.
+- `.data/lead-generation/` was still absent after isolated tests. The live OS, accounts, and lead-enrichment stores were not reset.
+- `supabase/.temp/cli-latest` contains generated Supabase CLI version text `v3.7.0`. It was left in place.
+- Proposed V4 SQL was not applied. The V4 n8n export was not imported or activated.
+- The agent browser showed Sign in. Signed-in V4 UI was not verified. No credentials were invented.
 - No SQL, deploy, commit, or push was performed.
 
 ## Outstanding blockers

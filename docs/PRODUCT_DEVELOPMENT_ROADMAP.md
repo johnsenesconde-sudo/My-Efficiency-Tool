@@ -1,6 +1,6 @@
 # REVA Real Estate OS product development roadmap
 
-Last updated: 29 December 2026  
+Last updated: 30 December 2026  
 Project: `C:\Users\Admin\Desktop\AI Project`  
 App: `http://127.0.0.1:1234/`  
 Branch: `Sandbox`
@@ -9,9 +9,11 @@ This is the live tracker. Source code and verified tests win if a document disag
 
 Statuses: `NOT STARTED`, `IN DEVELOPMENT`, `AUTOMATED TESTED`, `MANUAL UAT PENDING`, `BLOCKED`, `ACCEPTED`, `PRODUCTION READY`.
 
-Current verified suite after the Document Center workspace layout: **327 passed**, 3 failed. The failures are live-store checks after `.data/reva-os.json` was rewritten to seed records at 3:03:34 PM. Lint completed with existing warnings. Build succeeded. The agent browser showed Sign in. No phase is `ACCEPTED` or `PRODUCTION READY`.
+Current verified suite after Lead Generation V4 stabilization: **349 passed**, 0 failed. Lint completed with existing warnings. Build succeeded. The agent browser showed Sign in. No phase is `ACCEPTED` or `PRODUCTION READY`.
 
-Priority on 29 December 2026: Lead Generation V2 local foundation remains in place. Document Center V2 local file handling is also implemented. Live providers remain disabled. See `docs/LEAD_GENERATION_ARCHITECTURE.md`, `docs/LEAD_GENERATION_UAT.md`, `docs/PROPERTY_DATA_PROVIDERS.md`, and `docs/DOCUMENT_CENTER_ARCHITECTURE.md`.
+The 29 December 2026 note that the suite was 327 passed and 3 failed remains historical for that earlier Document Center layout pass.
+
+Priority on 30 December 2026: Lead Generation V4 local demonstration is the current Lead Generation work. V1 and V2 remain in place. Document Center V2 local file handling is also implemented. Live providers remain disabled. See `docs/LEAD_GENERATION_V4.md`, `docs/LEAD_GENERATION_ARCHITECTURE.md`, `docs/LEAD_GENERATION_UAT.md`, `docs/PROPERTY_DATA_PROVIDERS.md`, and `docs/DOCUMENT_CENTER_ARCHITECTURE.md`.
 
 ## Product direction
 
@@ -84,17 +86,27 @@ Lead Enrichment Connected Test was last live-probed on 28 December 2026 and retu
 
 **Development status.** `MANUAL UAT PENDING`
 
-**Features implemented.** Canonical lead, contact, and property identities. Manual create and edit. Search, filters, sorting, and pagination. VA assignment. Permission and restriction tracking. Activity history. Lead Generation Center with campaign criteria, mock sources, synthetic discovery, explainable scoring, review, approval, and idempotent handoff. V2 adds published business-rule qualification, dataset import, source metadata, mock adapters, and local schedules. Enrichment address matches are flagged for review instead of skipped. Convert-to-deal remains unimplemented.
+**Features implemented.** Canonical lead, contact, and property identities. Manual create and edit. Search, filters, sorting, and pagination. VA assignment. Permission and restriction tracking. Activity history. Lead Generation Center with campaign criteria, mock sources, synthetic discovery, explainable scoring, review, approval, and idempotent handoff. V2 adds published business-rule qualification, dataset import, source metadata, mock adapters, and local schedules. V4 adds nationwide mock search, a source registry, staging review, and CSV download. Enrichment address matches are flagged for review instead of skipped. Convert-to-deal remains unimplemented.
 
 **Acceptance criteria.** An uploaded synthetic lead can be normalized, reviewed, approved, transferred into Lead Management, assigned to an authorized VA, and updated without duplicate records or cross-workspace exposure. Lead Generation V1 acceptance is listed in the owner request and `docs/LEAD_GENERATION_UAT.md`.
 
-**Test evidence.** `tests/lead-generation.test.ts`, `tests/lead-generation-v2.test.ts`, and the enrichment handoff test passed. `npm test` passed 296 tests. Signed-in UI unverified.
+**Test evidence.** `tests/lead-generation.test.ts`, `tests/lead-generation-v2.test.ts`, `tests/lead-generation-v4.test.ts`, and the enrichment handoff test passed. After V4 stabilization on 30 December 2026, `npm test` passed 349 tests. Signed-in UI unverified.
 
-**Known blockers.** Signed-in UAT is outstanding. Connected enrichment webhook was not re-probed in this pass. Lead Generation V2 discovery consumes published workspace business rules. Lead Management itself still does not independently qualify existing leads. Convert-to-deal is Phase 2. Live property providers are not enabled.
+**Known blockers.** Signed-in UAT is outstanding. Connected enrichment webhook was not re-probed in this pass. Lead Generation V2 discovery consumes published workspace business rules. Lead Management itself still does not independently qualify existing leads. Convert-to-deal is Phase 2. Live property providers are not enabled. V4 SQL was not applied. The V4 webhook was not imported or activated.
 
 **Manual UAT requirements.** Follow `docs/LEAD_GENERATION_UAT.md`.
 
-**Next action.** Owner completes signed-in Lead Generation and Lead Management UAT. Do not mark ACCEPTED without that evidence.
+**Next action.** Owner completes signed-in Lead Generation, Lead Management, and V4 UAT. Do not mark ACCEPTED without that evidence. Do not start Phase 2 until Phase 1 is accepted.
+
+## Lead Generation V4 current work
+
+**Development status.** `MANUAL UAT PENDING`
+
+**Features implemented.** Nationwide mock search for the 50 states, local ZIP resolution, source registry, staging review, CSV download, and Lead Management handoff blocked for demo and unknown-permission rows. Firecrawl, RentCast, live n8n, and paid calls stay disabled.
+
+**Known blockers.** Signed-in V4 UI was not verified on 30 December 2026 because the agent browser showed Sign in. Proposed SQL `supabase/migrations/20261230010000_lead_generation_v4.sql` was not applied. Export `docs/n8n/REVA_Lead_Generation_Center_V4.json` was not imported or activated.
+
+**Next action.** Owner completes the V4 signed-in checklist. Keep live integrations off.
 
 ## Phase 2 — Universal Property and Deal Workspace
 

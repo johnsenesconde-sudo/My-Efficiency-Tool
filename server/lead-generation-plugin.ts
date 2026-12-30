@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import fs from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import type { Plugin } from "vite"
 import { resolveAccess } from "../src/accounts/authorize.ts"
@@ -12,7 +13,10 @@ import {
   rateLimited,
   runMockDiscovery,
   runMockSearch,
+  safeDownloadName,
+  usesOnlySyntheticSource,
   validateMode,
+  validateRequestId,
   validateSearch,
 } from "../src/reva-os/lead-generation-v4-core.ts"
 import { dependentLocations, resolveZip } from "../src/reva-os/lead-generation-v4-geo.ts"
@@ -20,7 +24,8 @@ import { defaultSourceRegistry } from "../src/reva-os/lead-generation-v4-registr
 import type { GenerationJob, SearchConfig, V4Mode } from "../src/reva-os/lead-generation-v4-types.ts"
 import { requireAuthUser } from "./auth.ts"
 import { loadAccountDirectory } from "./account-store.ts"
-import { loadGenerationStore, publicJob, readJobCsv, saveGenerationStore, writeJobCsv } from "./lead-generation-store.ts"
+import { GenerationStoreLoadError, isSafeStoreId, loadGenerationStore, publicJob, readJobCsv, saveGenerationStore, writeJobCsv } from "./lead-generation-store.ts"
+import { defaultOsStorePath } from "./reva-os-store.ts"
 
 type EnvMap = Record<string, string>
 const MAX_BODY_BYTES = 200_000
@@ -87,13 +92,22 @@ function parseSearch(body: Record<string, unknown>): SearchConfig {
   }
 }
 
+function workspaceHasCampaign(clientId: string, campaignId: string) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(defaultOsStorePath(), "utf8")) as { campaigns?: Array<{ id?: string; clientId?: string }> }
+    return Array.isArray(parsed.campaigns) && parsed.campaigns.some((row) => row.id === campaignId && row.clientId === clientId)
+  } catch {
+    return false
+  }
+}
+
 function finishJob(job: GenerationJob, env: EnvMap) {
   const started = Date.now()
   const store = loadGenerationStore(credentials(env))
   job.status = "running"
   job.updatedAt = new Date().toISOString()
   if (job.mode === "health") {
-    job.progress = { ...emptyProgress(), sourcesChecked: ["webhook"], durationMs: Date.now() - started }
+    job.progress = { ...emptyProgress(), sourcesChecked: ["local_simulation"], durationMs: Date.now() - started }
     job.status = "completed"
   } else if (job.mode === "discover_sources") {
     const discovered = runMockDiscovery(job.search, store.registry)
@@ -116,7 +130,7 @@ function finishJob(job: GenerationJob, env: EnvMap) {
   return job
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
+export async function handleLeadGenerationRequest(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
   const url = req.url ?? ""
   if (!url.startsWith("/api/lead-generation/")) return false
   const user = await requireAuthUser(req, env)
@@ -146,8 +160,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
     json(res, 403, { ok: false, error: denied })
     return true
   }
-  const store = loadGenerationStore(credentials(env))
-  store.registry = defaultSourceRegistry(credentials(env)).map((row) => store.registry.find((saved) => saved.id === row.id) ?? row)
+  let store
+  try {
+    store = loadGenerationStore(credentials(env))
+  } catch (error) {
+    if (error instanceof GenerationStoreLoadError) {
+      json(res, 500, { ok: false, error: error.message })
+      return true
+    }
+    throw error
+  }
+  store.registry = defaultSourceRegistry(credentials(env))
 
   if (path === "/api/lead-generation/status" && req.method === "GET") {
     json(res, 200, {
@@ -182,7 +205,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
     return true
   }
   if (path.startsWith("/api/lead-generation/jobs/") && req.method === "GET" && !path.endsWith("/csv")) {
-    const job = store.jobs.find((row) => row.id === path.split("/")[4] && row.clientId === clientId)
+    const jobId = path.split("/")[4] ?? ""
+    if (!isSafeStoreId(jobId) || !isSafeStoreId(clientId)) {
+      json(res, 404, { ok: false, error: "That generation job is not in this workspace." })
+      return true
+    }
+    const job = store.jobs.find((row) => row.id === jobId && row.clientId === clientId)
     if (!job) {
       json(res, 404, { ok: false, error: "That generation job is not in this workspace." })
       return true
@@ -191,7 +219,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
     return true
   }
   if (path.endsWith("/csv") && req.method === "GET") {
-    const jobId = path.split("/")[4]
+    const jobId = path.split("/")[4] ?? ""
+    if (!isSafeStoreId(jobId) || !isSafeStoreId(clientId)) {
+      json(res, 404, { ok: false, error: "That CSV is not available in this workspace." })
+      return true
+    }
     const job = store.jobs.find((row) => row.id === jobId && row.clientId === clientId)
     if (!job?.csvFile) {
       json(res, 404, { ok: false, error: "That CSV is not available in this workspace." })
@@ -199,7 +231,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
     }
     res.statusCode = 200
     res.setHeader("Content-Type", "text/csv; charset=utf-8")
-    res.setHeader("Content-Disposition", `attachment; filename="reva-property-leads-${job.requestId}.csv"`)
+    res.setHeader("Content-Disposition", `attachment; filename="${safeDownloadName(job.requestId)}"`)
     res.end(readJobCsv(job.clientId, job.id))
     return true
   }
@@ -212,7 +244,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
       ok: true,
       simulation: true,
       liveEnabled: false,
-      checks: ["webhook", "demo", "mock_firecrawl", "mock_rentcast", "multi_state", "multi_zip", "csv", "duplicates", "failed_api", "missing_credentials", "unauthorized_workspace", "progress", "pagination", "rate_limit"],
+      checks: ["local_simulation", "demo", "mock_firecrawl", "mock_rentcast", "multi_state", "multi_zip", "csv", "duplicates", "failed_api", "missing_credentials", "unauthorized_workspace", "progress", "pagination", "rate_limit"],
     })
     return true
   }
@@ -245,11 +277,19 @@ async function handle(req: IncomingMessage, res: ServerResponse, env: EnvMap) {
         return true
       }
     }
-    if (mode === "generate" && search.sourceIds.some((id) => id !== "synthetic_demo")) {
+    if ((mode === "generate" || mode === "demo") && !usesOnlySyntheticSource(search.sourceIds)) {
       json(res, 403, { ok: false, error: "Live and paid sources stay disabled. Use the synthetic demonstration source." })
       return true
     }
+    if (mode !== "health" && !workspaceHasCampaign(clientId, campaignId)) {
+      json(res, 400, { ok: false, error: "An authorized campaign is required." })
+      return true
+    }
     const requestId = String(body.requestId ?? `lg-${randomUUID()}`)
+    if (!validateRequestId(requestId)) {
+      json(res, 400, { ok: false, error: "The request ID is not valid." })
+      return true
+    }
     const existingId = store.requestIndex[`${clientId}:${requestId}`]
     if (existingId) {
       const existing = store.jobs.find((row) => row.id === existingId)
@@ -372,7 +412,7 @@ export function leadGenerationPlugin(env: EnvMap): Plugin {
     name: "reva-lead-generation",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        void handle(req, res, env).then((handled) => {
+        void handleLeadGenerationRequest(req, res, env).then((handled) => {
           if (!handled) next()
         }).catch(() => {
           json(res, 400, { ok: false, error: "The lead generation request could not be completed." })

@@ -1,7 +1,7 @@
 # Lead Generation Center UAT
 
 Status: **MANUAL UAT PENDING**  
-V1 and V2 automated engine tests passed. Signed-in browser UAT was not completed because the agent browser showed Sign in.
+V1, V2, and V4 automated tests passed. Signed-in browser UAT was not completed because the agent browser showed Sign in.
 
 Use existing accounts. Do not paste passwords into chat or docs.
 
@@ -43,3 +43,31 @@ Expected PurchRock demo outcomes are defined on each fixture row as `expectedMat
 - Persistence after refresh in a signed-in session
 - Notification receipt on the designated VA and CSM accounts
 - Signed-in confirmation of dataset preview, suggested column mapping, and import. The current UI uses suggested aliases and does not yet expose a full column-mapping editor.
+
+## Lead Generation V4 checklist
+
+Use existing accounts. Do not paste passwords. Do not enable Firecrawl, RentCast, live n8n, or paid calls.
+
+1. Sign in as CSM Test Account and open Real Estate OS → Lead Generation Center.
+2. Confirm the Nationwide property search panel is visible and labeled as a local demonstration.
+3. Confirm Firecrawl, RentCast, county, and future sources show disabled or not configured. Only the synthetic demonstration source should be enabled.
+4. Run Demo for Pennsylvania / Philadelphia. Confirm fictional rows are labeled Demo, source information is retained, and unsupported filters are listed if used.
+5. Enter ZIP `1910` and confirm the search is rejected. Enter ZIP `99999` and confirm the ZIP is not guessed.
+6. Approve a demo row. Confirm it stays in staging and Add to Lead Management is blocked.
+7. Download CSV. Confirm headers include `isDemo`, values match the staged rows, and no Lead Management record is created.
+8. Sign in as VA Test Account. Confirm generation cannot be started if that role is denied, and PurchRock remains the only workspace.
+9. Sign in as Client Test Account. Confirm Lead Generation Center opens for PurchRock and Northline records stay hidden.
+10. Confirm no email, call, SMS, paid API, or n8n workflow was triggered.
+
+## V4 results recorded on 30 December 2026
+
+| Scenario | Result | Evidence |
+| --- | --- | --- |
+| Unauthenticated `/api/lead-generation/` GET and POST | PASS | Live probes returned HTTP 401. Isolated handler test also returned 401. |
+| 50-state validation, ZIP lookup, invalid ZIP rejection | PASS | `tests/lead-generation-v4.test.ts` |
+| Disabled Firecrawl / RentCast / paid sources | PASS | Registry tests and generate/demo source gate |
+| Demo rows blocked from Lead Management | PASS | `canHandoff` tests and handoff route always returns the block reason |
+| CSV escaping, `isDemo` column, empty export | PASS | CSV unit tests |
+| Corrupt isolated generation store left unchanged | PASS | Isolated store test |
+| Signed-in V4 search, staging, review, CSV, role menus | BLOCKED | Agent browser showed Sign in. No credentials were invented. |
+| Live n8n / Firecrawl / RentCast | NOT TESTED | Left disabled by design. Webhook was not imported or activated. |

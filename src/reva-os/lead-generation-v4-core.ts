@@ -72,6 +72,19 @@ export function validateMode(mode: string): mode is V4Mode {
   return mode === "health" || mode === "demo" || mode === "discover_sources" || mode === "generate"
 }
 
+export function validateRequestId(requestId: string) {
+  return /^[A-Za-z0-9._:-]{1,120}$/.test(requestId)
+}
+
+export function safeDownloadName(requestId: string) {
+  const cleaned = requestId.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "")
+  return `reva-property-leads-${cleaned || "export"}.csv`
+}
+
+export function usesOnlySyntheticSource(sourceIds: string[]) {
+  return sourceIds.length > 0 && sourceIds.every((id) => id === "synthetic_demo")
+}
+
 function entityOwner(name: string | null) {
   return Boolean(name && /(^|[^A-Z0-9])(LLC|INC|CORP|CORPORATION|LLP|LTD|LP)([^A-Z0-9]|$)/i.test(name))
 }
@@ -120,7 +133,7 @@ export function csvEscape(value: unknown) {
 }
 
 export function leadsToCsv(leads: PropertyLead[]) {
-  const columns = ["propertyId", "parcelId", "address", "city", "county", "state", "zip", "ownerName", "propertyType", "bedrooms", "bathrooms", "squareFeet", "yearBuilt", "lastSaleDate", "lastSalePrice", "assessedValue", "estimatedMarketValue", "listingPrice", "listingStatus", "daysOnMarket", "source", "sourceUrl", "retrievedAt", "matchScore", "verificationStatus", "reviewStatus"]
+  const columns = ["propertyId", "parcelId", "address", "city", "county", "state", "zip", "ownerName", "propertyType", "bedrooms", "bathrooms", "squareFeet", "yearBuilt", "lastSaleDate", "lastSalePrice", "assessedValue", "estimatedMarketValue", "listingPrice", "listingStatus", "daysOnMarket", "source", "sourceUrl", "retrievedAt", "matchScore", "verificationStatus", "reviewStatus", "isDemo"]
   return `${columns.join(",")}\r\n${leads.map((row) => columns.map((column) => csvEscape(row[column as keyof PropertyLead])).join(",")).join("\r\n")}${leads.length ? "\r\n" : ""}`
 }
 
@@ -150,6 +163,24 @@ export function runMockSearch(search: SearchConfig, registry: SourceRegistryEntr
   const leads: PropertyLead[] = []
   let duplicates = 0
   let incomplete = 0
+  if (!enabled.length) {
+    return {
+      leads,
+      unsupportedFilters: unsupported,
+      resolvedZips: locations.resolved,
+      blockedSources: blocked,
+      progress: {
+        sourcesChecked: [],
+        retrieved: 0,
+        processed: 0,
+        duplicatesRemoved: 0,
+        incomplete: 0,
+        qualified: 0,
+        failedSources: blocked,
+        durationMs: 0,
+      } satisfies JobProgress,
+    }
+  }
   for (const raw of DEMO_ROWS) {
     const lead: PropertyLead = {
       propertyId: raw.propertyId,

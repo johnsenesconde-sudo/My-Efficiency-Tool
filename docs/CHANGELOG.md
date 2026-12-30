@@ -9,6 +9,15 @@
 - Live Firecrawl, RentCast, county retrieval, paid calls, and Lead Management import of demo rows stay disabled.
 - Proposed V4 tables were not applied.
 
+### Lead Generation V4 stabilization
+
+- Disabled-source demo searches no longer return synthetic rows.
+- CSV export now includes `isDemo`. Download names and request IDs are sanitized.
+- The local generation store fails closed if an existing index file cannot be read.
+- Campaign IDs must belong to the selected workspace. Review controls follow reviewer roles.
+- `npm test` passed 349 tests. Lint completed with existing warnings. Build succeeded.
+- Signed-in V4 UI remains unverified. Live integrations stayed off. No SQL, deploy, commit, or push was performed.
+
 ## 29 December 2026
 
 ### Sandbox store fail-closed load

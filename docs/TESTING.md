@@ -460,3 +460,13 @@ Full UAT table: `docs/CLIENT_WORKSPACES_UAT.md`. Classification: FAIL.
 - Later the same day, those live-store checks were moved to isolated fixtures. The live store was not restored. `D-6kdt66` remains missing from `.data/reva-os.json`.
 - Signed-in Contract Intelligence UI remains unverified. The agent browser showed Sign in.
 - Manual checklist: `docs/CONTRACT_INTELLIGENCE_UAT.md`.
+
+## Lead Generation V4 checks recorded on 30 December 2026
+
+- Baseline before stabilization: `npm test` passed 343 tests. `npm run lint` completed with existing warnings. `npm run build` succeeded.
+- Unauthenticated `/api/lead-generation/status`, `/registry`, `/jobs`, `/locations`, and POST `/run` returned 401.
+- After stabilization repairs, `tests/lead-generation-v4.test.ts` covers 50-state validation, ZIP lookup, invalid ZIP and request ID rejection, disabled-source isolation, empty mismatched searches, CSV `isDemo` export, demo and unknown-permission handoff blocks, VA and client-team review denial, fail-closed corrupt store loading, and unauthenticated handler rejection.
+- `npm test` passed 349 tests. Lint completed with existing warnings. Build succeeded.
+- Live `.data/reva-os.json` and `.data/reva-accounts.json` hashes stayed unchanged. `.data/lead-generation/` was not created by the isolated tests.
+- Signed-in V4 UI remains unverified. The agent browser showed Sign in.
+- Manual checklist: `docs/LEAD_GENERATION_UAT.md`.

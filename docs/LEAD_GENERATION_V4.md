@@ -20,6 +20,9 @@ Future provider keys stay unset until approved.
 - Demo rows are fictional.
 - Staging approval does not insert Lead Management records while contact permission is unknown.
 - Super Admin testing is labeled simulation.
+- Demo and generate runs accept only the synthetic demonstration source.
+- CSV export includes `isDemo`.
+- A corrupt existing `.data/lead-generation/index.json` is left unchanged.
 
 ## Contracts
 

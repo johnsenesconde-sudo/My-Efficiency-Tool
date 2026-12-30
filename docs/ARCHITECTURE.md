@@ -103,6 +103,8 @@ The server chooses the URL from `N8N_LEAD_ENRICHMENT_WEBHOOK_MODE`. The browser 
 3. Local development runs a labeled mock search. Live n8n, Firecrawl, RentCast, and paid calls stay off.
 4. Results stay in staging under `.data/lead-generation/`. Demo records cannot be imported as real leads.
 5. The V3 workflow export is unchanged. The separate V4 export is `docs/n8n/REVA_Lead_Generation_Center_V4.json`.
+6. Demo and generate runs accept only the synthetic demonstration source. A corrupt existing generation index fails closed and is left unchanged.
+7. Test Connection is a local simulation. It does not call n8n.
 
 ### Real Estate OS
 
