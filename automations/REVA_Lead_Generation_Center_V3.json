@@ -1,0 +1,595 @@
+{
+  "name": "REVA | Lead Generation Center V3 - Efficiency Tool Integration",
+  "nodes": [
+    {
+      "id": "cfa861ed-2ccb-4247-8ceb-5fa9b98c39ed",
+      "name": "POST - Property Discovery",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        430
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reva-lead-generation/v3",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "7ddfc18f-6d50-4978-a4fb-4d72eaa00d58"
+    },
+    {
+      "id": "cf93ea25-9673-42e2-9c72-373413179208",
+      "name": "Validate Request and Build Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\n// ADMIN-ONLY configuration. Set true only after verifying permitted reuse.\n// Caller cannot enable this gate via JSON.\nconst LIVE_SOURCE_ENABLED = false;\nconst raw=$input.first().json;\nconst manual_run=raw.__manual===true && raw.body===undefined;\nconst b=manual_run?raw:raw.body;\nconst safeId=v=>typeof v==='string' && /^[A-Za-z0-9_-]{1,100}$/.test(v);\nconst id=safeId(b?.request_id)?b.request_id:null;\nconst workspace_id=safeId(b?.workspace_id)?b.workspace_id:null;\nconst campaign_id=safeId(b?.campaign_id)?b.campaign_id:null;\nconst mode=b?.mode ?? 'demo';\nfunction reject(code,error){\n return [{json:{valid:false,manual_run,statusCode:code,report:{ok:false,workflow_version:'3.0',schema_version:'1.0',request_id:id,workspace_id,campaign_id,status:'rejected',error,automatic_outreach:false}}}];\n}\nif(!b||typeof b!=='object'||Array.isArray(b))return reject(400,'json_body_required');\nif(!id)return reject(400,'request_id_required');\nif(!['health','demo','discover_sources','live'].includes(mode))return reject(400,'invalid_mode');\nif(b.processing_authorized!==true)return reject(403,'processing_authorization_required');\nif(mode!=='health'&&(!workspace_id||!campaign_id))return reject(400,'workspace_and_campaign_required');\nconst state=typeof b.state==='string'?b.state.trim().toUpperCase():'PA';\nconst county=typeof b.county==='string'?b.county.trim():'Philadelphia';\nconst limit=b.limit??10;\nconst offset=b.offset??0;\nconst states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');\nif(!states.includes(state)||! /^[A-Za-z][A-Za-z .'-]{0,60}$/.test(county))return reject(400,'invalid_geography');\nif(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000)return reject(400,'invalid_limit_or_offset');\nconst f=b.filters??{};\nif(!f||typeof f!=='object'||Array.isArray(f)||Object.keys(f).some(k=>!['zip','min_market_value','max_market_value'].includes(k)))return reject(400,'unsupported_filters');\nconst filters={zip:f.zip??null,min_market_value:f.min_market_value??null,max_market_value:f.max_market_value??null};\nif(filters.zip!==null&&(typeof filters.zip!=='string'||!/^\\d{5}$/.test(filters.zip)))return reject(400,'invalid_zip');\nfor(const k of ['min_market_value','max_market_value'])if(filters[k]!==null&&(!Number.isSafeInteger(filters[k])||filters[k]<0||filters[k]>1000000000))return reject(400,'invalid_market_value');\nif(filters.min_market_value!==null&&filters.max_market_value!==null&&filters.min_market_value>filters.max_market_value)return reject(400,'invalid_market_value_range');\nif(mode==='live'){\n if(state!=='PA'||county.toLowerCase()!=='philadelphia'||b.source_id!=='philadelphia_opa')return reject(400,'source_not_configured_for_geography');\n if(b.source_reuse_authorized!==true||!LIVE_SOURCE_ENABLED)return reject(403,'live_source_disabled_or_reuse_not_authorized');\n}\n// Strictly bounded, fixed source; no caller-defined URLs, SQL, or personal contact searches.\nconst entity='(^|[^A-Z0-9])(LLC|INC|CORP|CORPORATION|LLP|LTD|LP)([^A-Z0-9]|$)';\nlet where=\"parcel_number IS NOT NULL AND location IS NOT NULL AND UPPER(owner_1) ~ '\"+entity+\"'\";\nif(filters.zip!==null)where+=\" AND LEFT(CAST(zip_code AS TEXT),5) = '\"+filters.zip+\"'\";\nif(filters.min_market_value!==null)where+=' AND market_value >= '+filters.min_market_value;\nif(filters.max_market_value!==null)where+=' AND market_value <= '+filters.max_market_value;\nconst sql='SELECT parcel_number, location, zip_code, owner_1, category_code_description, market_value, sale_date FROM opa_properties_public WHERE '+where+' ORDER BY parcel_number LIMIT '+limit+' OFFSET '+offset;\nconst search={query:county+' County '+state+' official property assessor parcel GIS ownership open data API download terms reuse',limit:Math.min(limit,10),sources:['web']};\nreturn [{json:{valid:true,manual_run,id,workspace_id,campaign_id,mode,state,county,limit,offset,filters,sql,search,live_source_enabled:LIVE_SOURCE_ENABLED}}];\n"
+      }
+    },
+    {
+      "id": "5630a353-ee69-4885-8399-bb6a9ba6732e",
+      "name": "Valid Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7ee10c58-44c8-4439-9b0b-9ae36ead5b1d",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "85e97878-1568-45b7-a227-a2a1d7dbe24d",
+      "name": "Demo Mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        150
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cea22f00-e032-4d63-90dd-3cfbbc1824aa",
+              "leftValue": "={{ $json.mode === \"demo\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "487c74c5-7ab1-447d-894e-d23531811592",
+      "name": "Discover Sources?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        360
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "762933a3-80fa-4b98-bca7-db9d790fa120",
+              "leftValue": "={{ $json.mode === \"discover_sources\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "913ae5ac-1fe1-4f5e-8200-a046d0cfcdcf",
+      "name": "Synthetic Property Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        -30
+      ],
+      "parameters": {
+        "jsCode": "\nreturn [{json:{rows:[\n{parcel_number:'DEMO-001',location:'100 Example Avenue',zip_code:'00000',owner_1:'Example Holdings LLC',category_code_description:'Residential',market_value:185000,sale_date:'2024-02-01'},\n{parcel_number:'DEMO-002',location:'200 Sample Street',zip_code:'00000',owner_1:'Sample Properties Inc',category_code_description:'Commercial',market_value:312000,sale_date:'2023-11-10'},\n{parcel_number:'DEMO-003',location:'300 Test Road',zip_code:'00000',owner_1:'Test Land LLC',category_code_description:'Vacant Land',market_value:60000,sale_date:null},\n{parcel_number:'DEMO-002',location:'200 Sample Street',zip_code:'00000',owner_1:'Sample Properties Inc'},\n{parcel_number:'DEMO-004',location:'',owner_1:'Incomplete LLC'}\n]}}];\n"
+      }
+    },
+    {
+      "id": "a99aa8b1-508c-4e05-9880-63afd15e2e2a",
+      "name": "Firecrawl - Discover Official Sources",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1410,
+        230
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v2/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.search) }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "aebf0b19-7564-4323-bb25-0b23646100a5",
+      "name": "Philadelphia - Approved Property API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1410,
+        480
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://phl.carto.com/api/v2/sql",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.sql }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "538e76de-3e3d-4cf4-a77a-49f5de305a75",
+      "name": "Build Results and CSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        150
+      ],
+      "parameters": {
+        "jsCode": "\nconst cfg = $('Validate Request and Build Query').first().json;\nconst data = $input.first().json;\nconst stamp = new Date().toISOString();\nconst base = {schema_version:'1.0',workflow_version:'3.0',request_id:cfg.id,workspace_id:cfg.workspace_id,campaign_id:cfg.campaign_id,filters:cfg.filters,execution_mode:cfg.manual_run?'manual':'webhook',mode:cfg.mode,state:cfg.state,county:cfg.county,generated_at:stamp,automatic_outreach:false};\nfunction finish(statusCode,report) {return [{json:{statusCode,report:{...base,...report}}}];}\nif (data.error || data.success === false) return finish(502,{ok:false,status:'source_error',error:'Source request failed. Check n8n node credentials, response and provider availability.'});\nif (cfg.mode === 'discover_sources') {\n const results = Array.isArray(data.data?.web) ? data.data.web : Array.isArray(data.data) ? data.data : null;\n if (!results) return finish(502,{ok:false,status:'unexpected_source_response'});\n const candidates = results.filter(r=>r&&typeof r.url==='string' && /^https:\\/\\//i.test(r.url)).slice(0,10).map(r=>({title:String(r.title??'').slice(0,250),url:r.url,approval_status:'unverified_candidate'}));\n return finish(200,{ok:true,status:'source_review_required',counts:{source_candidates:candidates.length},source_candidates:candidates,leads:[],output_file:null,notice:'Search results are not approved sources. Verify authority, access terms and commercial reuse before adding a connector.'});\n}\nif (!Array.isArray(data.rows)) return finish(502,{ok:false,status:'unexpected_source_response'});\nconst isDemo=cfg.mode==='demo';\nconst sourceUrl=isDemo?'': 'https://opendataphilly.org/datasets/philadelphia-properties-and-assessment-history/';\nconst entity=/(^|[^A-Z0-9])(LLC|INC|CORP|CORPORATION|LLP|LTD|LP)([^A-Z0-9]|$)/i;\nconst seen=new Set(), leads=[];\nlet incomplete=0, duplicates=0, excluded=0, filtered=0, over_limit=0;\nfunction clean(v){return v===null||v===undefined?'':String(v).trim();}\nfor(const r of data.rows){\n if(!r||typeof r!=='object'){incomplete++;continue;}\n const parcel=clean(r.parcel_number), address=clean(r.location), owner=clean(r.owner_1);\n if(!parcel||!address||!owner){incomplete++;continue;}\n if(!entity.test(owner)){excluded++;continue;}\n if(seen.has(parcel)){duplicates++;continue;}\n seen.add(parcel);\n const f=cfg.filters??{};\n const value=r.market_value===null||r.market_value===undefined||r.market_value===''?null:Number(r.market_value);\n if((f.zip!=null&&clean(r.zip_code).slice(0,5)!==f.zip)||(f.min_market_value!=null&&(!Number.isFinite(value)||value<f.min_market_value))||(f.max_market_value!=null&&(!Number.isFinite(value)||value>f.max_market_value))){filtered++;continue;}\n if(leads.length>=cfg.limit){over_limit++;continue;}\n leads.push({source_record_key:(isDemo?'demo:':'philadelphia_opa:')+parcel,parcel_id:parcel,property_address:address,zip:clean(r.zip_code),recorded_owner:owner,property_type:clean(r.category_code_description),market_value:clean(r.market_value),last_recorded_sale_date:clean(r.sale_date),county:cfg.county,state:cfg.state,source:isDemo?'Synthetic test only':'Philadelphia OPA public records',source_url:sourceUrl,retrieved_at:stamp,review_status:isDemo?'synthetic':'verify_current_ownership',approval_required:true,contact_permission:'unknown',outreach_allowed:false});\n}\nconst columns=['source_record_key','parcel_id','property_address','zip','recorded_owner','property_type','market_value','last_recorded_sale_date','county','state','source','source_url','retrieved_at','review_status','approval_required','contact_permission','outreach_allowed'];\n// Protect spreadsheets from executing formula-like text; escape quotes and newlines.\nfunction cell(v){let s=clean(v);if(/^[=+\\-@\\t\\r\\n]/.test(s))s=\"'\"+s;return '\"'+s.replace(/\"/g,'\"\"')+'\"';}\nconst csv=columns.join(',')+'\\r\\n'+leads.map(r=>columns.map(c=>cell(r[c])).join(',')).join('\\r\\n')+(leads.length?'\\r\\n':'');\nreturn finish(200,{ok:true,status:isDemo?'demo_complete':'review_required',counts:{source_rows:data.rows.length,exported:leads.length,duplicates,incomplete,excluded_non_entity:excluded,excluded_by_filters:filtered,over_limit},next_offset:!isDemo&&data.rows.length===cfg.limit?(cfg.offset+cfg.limit<=100000?cfg.offset+cfg.limit:null):null,is_demo:isDemo,requires_human_approval:true,automatic_import:false,leads,output_file:{filename:'reva-property-leads-'+cfg.id+'.csv',content_type:'text/csv; charset=utf-8',encoding:'base64',data:Buffer.from(csv,'utf8').toString('base64')},notice:isDemo?'All demo records are fictional. No external requests were made.':'Recorded ownership is not title verification. Review records and permitted use before outreach.'});\n"
+      }
+    },
+    {
+      "id": "a6d8774e-9c5e-4e73-b53d-f7b0f3a0780c",
+      "name": "Return Dashboard Results",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        2140,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.report }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      }
+    },
+    {
+      "id": "a1b58499-6676-465e-a351-74b4d0d93799",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -270,
+        -270
+      ],
+      "parameters": {
+        "content": "## 1. Manual or dashboard test\nManual Search Settings: demo by default. Click Execute Workflow; final node Binary tab contains CSV.\nWebhook: POST /reva-lead-generation/v3, Header Auth X-REVA-KEY. Mode health checks connectivity only; demo is fictional.\nDashboard request must include request_id, workspace_id, campaign_id, processing_authorized:true and mode. App backend MUST verify roles and workspace membership first.",
+        "width": 450,
+        "height": 300
+      }
+    },
+    {
+      "id": "3d7df3bc-f25b-4716-9feb-af659e873a97",
+      "name": "Live Source Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        470,
+        -220
+      ],
+      "parameters": {
+        "content": "## 2. External sources\nFirecrawl: Authorization: Bearer YOUR_KEY, mode discover_sources. Returns unverified candidate URLs, not permission to crawl.\nLive source is Philadelphia OPA only and disabled by default. Review reuse terms, set LIVE_SOURCE_ENABLED in validation, and send source_reuse_authorized:true. Max 100 per request. No outreach.",
+        "width": 440,
+        "height": 260
+      }
+    },
+    {
+      "id": "dcd03744-c73e-4138-84fa-e5ad8c1ff742",
+      "name": "Output",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        -240
+      ],
+      "parameters": {
+        "content": "## 3. Efficiency Tool integration\nReturn JSON counts, leads, review flags and base64 CSV. Server validates matching request/workspace/campaign. No automatic import; approved staging rows only. Protect secrets server-side; persist request IDs and avoid duplicate paid calls. App handles tenant authorization and storage. Health check verifies webhook only.",
+        "width": 460,
+        "height": 260
+      }
+    },
+    {
+      "id": "96875e6d-e62b-4bba-97b4-1a2c7423eca3",
+      "name": "Manual Test - Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b83d1478-fa86-45a5-af15-8f5482c1c5aa",
+      "name": "Manual Search Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Free demo. Change mode only after credentials and approvals are configured.\nreturn [{json:{__manual:true,request_id:\"manual-\"+Date.now(),workspace_id:\"test-workspace\",campaign_id:\"test-campaign\",processing_authorized:true,mode:\"demo\",state:\"PA\",county:\"Philadelphia\",limit:10,offset:0,source_id:\"philadelphia_opa\",source_reuse_authorized:false,filters:{}}}];"
+      }
+    },
+    {
+      "id": "ddb603c8-5d03-4e2c-ab04-22f5e457dc1f",
+      "name": "Manual Execution?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1890,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "44fa6d0a-0b3f-41bb-88a7-d913adebef99",
+              "leftValue": "={{ $('Validate Request and Build Query').first().json.manual_run === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "70f3760f-359f-4e22-8c8e-028dfd99ccf5",
+      "name": "Download CSV - Manual Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        60
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst file = item.report?.output_file;\nif (!file || !file.data) return [{json:item}];\n// Keep a downloadable binary attachment in the output panel.\nreturn [{json:item,binary:{data:{data:file.data,mimeType:\"text/csv\",fileExtension:\"csv\",fileName:file.filename}}}];\n"
+      }
+    },
+    {
+      "id": "e3c7a7e4-203c-4283-a7b8-37783acf41ee",
+      "name": "Health Check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "38fbbb1d-cf63-413c-be74-46f7966ef46d",
+              "leftValue": "={{ $json.mode === \"health\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "id": "97283317-58a3-46ef-ba2e-dae320189ab3",
+      "name": "Return Health Information",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const c=$input.first().json;\nreturn [{json:{statusCode:200,report:{ok:true,status:\"healthy\",workflow_version:\"3.0\",schema_version:\"1.0\",request_id:c.id,workspace_id:c.workspace_id,campaign_id:c.campaign_id,mode:\"health\",automatic_outreach:false,capabilities:{demo:true,discover_sources:true,live_source_enabled:c.live_source_enabled,configured_source:\"philadelphia_opa\",max_records:100,requires_source_approval:true,provider_credentials_verified:false}}}}];"
+      },
+      "position": [
+        1150,
+        660
+      ]
+    }
+  ],
+  "connections": {
+    "POST - Property Discovery": {
+      "main": [
+        [
+          {
+            "node": "Validate Request and Build Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request and Build Query": {
+      "main": [
+        [
+          {
+            "node": "Valid Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Request?": {
+      "main": [
+        [
+          {
+            "node": "Health Check?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Manual Execution?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo Mode?": {
+      "main": [
+        [
+          {
+            "node": "Synthetic Property Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discover Sources?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discover Sources?": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl - Discover Official Sources",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Philadelphia - Approved Property API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic Property Records": {
+      "main": [
+        [
+          {
+            "node": "Build Results and CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl - Discover Official Sources": {
+      "main": [
+        [
+          {
+            "node": "Build Results and CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Philadelphia - Approved Property API": {
+      "main": [
+        [
+          {
+            "node": "Build Results and CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Results and CSV": {
+      "main": [
+        [
+          {
+            "node": "Manual Execution?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test - Execute Workflow": {
+      "main": [
+        [
+          {
+            "node": "Manual Search Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Search Settings": {
+      "main": [
+        [
+          {
+            "node": "Validate Request and Build Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Execution?": {
+      "main": [
+        [
+          {
+            "node": "Download CSV - Manual Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Dashboard Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health Check?": {
+      "main": [
+        [
+          {
+            "node": "Return Health Information",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Demo Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Health Information": {
+      "main": [
+        [
+          {
+            "node": "Manual Execution?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "tags": []
+}

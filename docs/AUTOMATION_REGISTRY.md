@@ -32,6 +32,10 @@ Planned, unverified contract, not live:
 
 Do not invent a production or editor-test URL until an owner-approved export exists.
 
+## Lead Generation Center V4
+
+Local mock search only. Export: `docs/n8n/REVA_Lead_Generation_Center_V4.json`. Do not overwrite the V3 workflow in `automations/REVA_Lead_Generation_Center_V3.json`. Live mode, Firecrawl, and RentCast stay disabled. The V4 webhook was not imported or activated.
+
 ## Lead Generation Center V1
 
 Local mock discovery only. No remote workflow was imported, activated, or overwritten. Synthetic dataset and CSV intake run inside the authenticated Real Estate OS action handler. External calls in Mock mode: 0.

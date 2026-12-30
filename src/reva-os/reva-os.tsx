@@ -182,7 +182,7 @@ export function RealEstateOs({
       {module === "overview" && canAccessPage(navContext, "overview") ? <OsOverview state={state} onOpen={setDealId} platformRole={platformRole} /> : null}
       {module === "workspaces" && canAccessPage(navContext, "workspaces") ? <WorkspacesPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} demonstration={demonstration} /> : null}
       {module === "leads" && canAccessPage(navContext, "leads") ? <LeadManagementPanel state={state} run={run} accessToken={accessToken} platformRole={platformRole} allowConnectedTest={platformRole === "super_admin" || platformRole === "csm" || demonstration} onImported={() => void reload()} /> : null}
-      {module === "generation" && canAccessPage(navContext, "generation") ? <LeadGenerationCenter key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} accessToken={accessToken} /> : null}
+      {module === "generation" && canAccessPage(navContext, "generation") ? <LeadGenerationCenter key={`${state.selectedClientId}:${state.perspective}`} state={state} run={run} accessToken={accessToken} platformRole={platformRole} /> : null}
       {module === "acquisitions" && canAccessPage(navContext, "acquisitions") ? <AcquisitionsPanel state={state} accessToken={accessToken} onOpen={setDealId} allowConsole={canRunAutomationConsoles(navContext)} /> : null}
       {module === "pipeline" && canAccessPage(navContext, "pipeline") ? <Pipeline state={state} onOpen={setDealId} onStage={(id, stage) => void run({ type: "changeStage", dealId: id, stage })} /> : null}
       {module === "underwriting" && canAccessPage(navContext, "underwriting") ? <Underwriting state={state} onOpen={setDealId} /> : null}

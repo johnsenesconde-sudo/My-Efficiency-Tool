@@ -40,6 +40,7 @@ Current automated tests:
 - `tests/document-center-v2.test.ts`
 - `tests/contract-intelligence-v1.test.ts`
 - `tests/reva-os-store.test.ts`
+- `tests/lead-generation-v4.test.ts`
 
 On 22 December 2026, after the Client Workspaces UAT audit, `npm test` passed 45 tests, `npm run lint` completed with existing warnings, and `npm run build` succeeded.
 

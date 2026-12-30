@@ -1,0 +1,132 @@
+{
+  "name": "REVA | Lead Generation Center V4 - Nationwide Search",
+  "nodes": [
+    {
+      "id": "v4-webhook",
+      "name": "POST - Nationwide Search",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reva-lead-generation/v4",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "v4-manual",
+      "name": "Manual Test - Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-240, 80],
+      "parameters": {}
+    },
+    {
+      "id": "v4-manual-settings",
+      "name": "Manual Search Settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 80],
+      "parameters": {
+        "jsCode": "return [{json:{__manual:true,request_id:'manual-'+Date.now(),workspace_id:'test-workspace',campaign_id:'test-campaign',processing_authorized:true,mode:'demo',states:['PA'],county:'Philadelphia',zips:['19103'],limit:50,source_ids:['synthetic_demo'],filters:{}}}];"
+      }
+    },
+    {
+      "id": "v4-validate",
+      "name": "Validate Request and Resolve Geography",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300],
+      "parameters": {
+        "jsCode": "const LIVE_ENABLED=false; const PAID_ENABLED=false; const raw=$input.first().json; const b=raw.__manual===true&&raw.body===undefined?raw:raw.body; const safe=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v); const id=safe(b?.request_id)?b.request_id:null; function reject(code,error){return [{json:{valid:false,statusCode:code,report:{ok:false,workflow_version:'4.0',schema_version:'1.0',request_id:id,status:'rejected',error,automatic_outreach:false}}}];} if(!b||typeof b!=='object')return reject(400,'json_body_required'); if(!id)return reject(400,'request_id_required'); if(b.processing_authorized!==true)return reject(403,'processing_authorization_required'); const mode=b.mode||'demo'; if(!['health','demo','discover_sources','generate'].includes(mode))return reject(400,'invalid_mode'); if(mode!=='health'&&(!safe(b.workspace_id)||!safe(b.campaign_id)))return reject(400,'workspace_and_campaign_required'); const states=Array.isArray(b.states)?b.states:[]; const allowed='AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '); if(mode!=='health'&&(!states.length||states.some(s=>!allowed.includes(String(s).toUpperCase()))))return reject(400,'invalid_geography'); const limit=b.limit??50; if(!Number.isInteger(limit)||limit<1||limit>1000)return reject(400,'invalid_limit'); if((mode==='generate'||mode==='discover_sources')&&(!LIVE_ENABLED||!PAID_ENABLED))return reject(403,'live_or_paid_source_disabled'); return [{json:{valid:true,manual_run:raw.__manual===true,id,workspace_id:b.workspace_id||null,campaign_id:b.campaign_id||null,mode,states,limit,zips:b.zips||[],live_enabled:LIVE_ENABLED,paid_enabled:PAID_ENABLED}}];"
+      }
+    },
+    {
+      "id": "v4-valid",
+      "name": "Valid Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [520, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "id": "v4-valid-cond", "leftValue": "={{ $json.valid }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "v4-health",
+      "name": "Health Check?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [760, 220],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "id": "v4-health-cond", "leftValue": "={{ $json.mode === \"health\" }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "v4-health-return",
+      "name": "Return Health Information",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 80],
+      "parameters": {
+        "jsCode": "const c=$input.first().json; return [{json:{statusCode:200,report:{ok:true,status:'healthy',workflow_version:'4.0',schema_version:'1.0',request_id:c.id,mode:'health',automatic_outreach:false,live_enabled:false,paid_enabled:false,provider_credentials_verified:false}}}];"
+      }
+    },
+    {
+      "id": "v4-demo",
+      "name": "Build Demo Results and CSV",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1020, 300],
+      "parameters": {
+        "jsCode": "const c=$input.first().json; const stamp=new Date().toISOString(); const leads=[{property_id:'demo:PA-001',parcel_id:'DEMO-PA-001',address:'100 Example Avenue',city:'Philadelphia',county:'Philadelphia',state:'PA',zip:'19103',owner_name:'Example Holdings LLC',property_type:'single_family',assessed_value:185000,estimated_market_value:185000,listing_price:null,verification_status:'synthetic',review_status:'pending'}]; const csv='property_id,address\\r\\n\"demo:PA-001\",\"100 Example Avenue\"\\r\\n'; return [{json:{statusCode:200,report:{ok:true,status:'demo_complete',workflow_version:'4.0',schema_version:'1.0',request_id:c.id,workspace_id:c.workspace_id,campaign_id:c.campaign_id,mode:c.mode,is_demo:true,automatic_outreach:false,automatic_import:false,requires_human_approval:true,leads,counts:{exported:leads.length,duplicates:1,incomplete:1},output_file:{filename:'reva-property-leads-'+c.id+'.csv',content_type:'text/csv; charset=utf-8',encoding:'base64',data:Buffer.from(csv,'utf8').toString('base64')},generated_at:stamp}}}];"
+      }
+    },
+    {
+      "id": "v4-respond",
+      "name": "Return Dashboard Results",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [1320, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.report }}",
+        "options": { "responseCode": "={{ $json.statusCode }}" }
+      }
+    },
+    {
+      "id": "v4-note",
+      "name": "V4 Safety",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -80],
+      "parameters": {
+        "content": "## V4 nationwide search\nSeparate from V3. Do not overwrite REVA Lead Generation Center V3.\nWebhook POST /reva-lead-generation/v4 with Header Auth X-REVA-KEY.\nLIVE_ENABLED and PAID_ENABLED stay false. Demo is fictional. No outreach. Staging only.",
+        "width": 420,
+        "height": 220
+      }
+    }
+  ],
+  "connections": {
+    "POST - Nationwide Search": { "main": [[{ "node": "Validate Request and Resolve Geography", "type": "main", "index": 0 }]] },
+    "Manual Test - Execute Workflow": { "main": [[{ "node": "Manual Search Settings", "type": "main", "index": 0 }]] },
+    "Manual Search Settings": { "main": [[{ "node": "Validate Request and Resolve Geography", "type": "main", "index": 0 }]] },
+    "Validate Request and Resolve Geography": { "main": [[{ "node": "Valid Request?", "type": "main", "index": 0 }]] },
+    "Valid Request?": { "main": [[{ "node": "Health Check?", "type": "main", "index": 0 }], [{ "node": "Return Dashboard Results", "type": "main", "index": 0 }]] },
+    "Health Check?": { "main": [[{ "node": "Return Health Information", "type": "main", "index": 0 }], [{ "node": "Build Demo Results and CSV", "type": "main", "index": 0 }]] },
+    "Return Health Information": { "main": [[{ "node": "Return Dashboard Results", "type": "main", "index": 0 }]] },
+    "Build Demo Results and CSV": { "main": [[{ "node": "Return Dashboard Results", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

@@ -4,6 +4,7 @@ import { campaignMetrics } from "@/reva-os/lead-generation-core"
 import { DEMO_EXPECTED } from "@/reva-os/lead-generation-fixtures"
 import { defaultProspectingCriteria, outreachAllowed } from "@/reva-os/lead-model"
 import type { RunAction } from "@/reva-os/review-form"
+import { LeadGenerationV4Panel } from "@/reva-os/lead-generation-v4"
 import type { Opportunity, OsState, ProspectingCampaign } from "@/reva-os/types"
 
 const fieldClass =
@@ -11,7 +12,7 @@ const fieldClass =
 
 type QueueFilter = "all" | "matching" | "review" | "approval" | "restricted" | "transferred"
 
-export function LeadGenerationCenter({ state, run, accessToken }: { state: OsState; run: RunAction; accessToken?: string }) {
+export function LeadGenerationCenter({ state, run, accessToken, platformRole = null }: { state: OsState; run: RunAction; accessToken?: string; platformRole?: string | null }) {
   const [filter, setFilter] = useState<QueueFilter>("all")
   const [search, setSearch] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -221,6 +222,7 @@ export function LeadGenerationCenter({ state, run, accessToken }: { state: OsSta
         )}
       </section>
 
+      {accessToken ? <LeadGenerationV4Panel state={state} accessToken={accessToken} platformRole={platformRole ?? null} /> : null}
       {campaignOpen ? <CampaignDrawer state={state} run={run} onClose={() => setCampaignOpen(false)} /> : null}
       {selected ? <OpportunityDrawer state={state} opportunity={selected} run={run} onClose={() => setSelectedId(null)} /> : null}
     </section>
